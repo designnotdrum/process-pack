@@ -108,7 +108,7 @@ Penpot and Pencil outputs are planned and not built yet ([#31](https://github.co
 ### Rebuild an old program in Blood
 
 - **`port-to-blood`**: moves one part of an old program, or a whole small one, to [Blood](https://github.com/anomalyco/blood).
-  - Your agent first writes every rule the old program follows on one page, in plain sentences, and tests each rule on the old program. If the rules are all you want, it stops there.
+  - Your agent first writes the rules the old program follows on one page, in plain sentences, and tests each rule on the old program. Corner cases stay off the page. At most five rules on top hold what must never happen, like something sent by mistake. If the rules are all you want, it stops there.
   - Each bug in the old program gets a line on that page: what the old one does, what the new one does and who would notice. The tests give both programs the same inputs, and any difference they meet that has no line on the page fails them.
   - [`scripts/break.py`](plugins/process-pack/skills/port-to-blood/scripts/break.py) puts one mistake at a time into a copy of the new code and lists the mistakes that no test noticed.
   - [`example/`](plugins/process-pack/skills/port-to-blood/example/) is a small finished port with its page, its tests and the old program. Run `blood test` in that folder to see it pass.
