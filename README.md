@@ -1,10 +1,10 @@
 # process-pack
 
-process-pack is a Claude Code plugin for running work across several agents at once. Your agents get skills for writing delegate briefs, giving each file one owner, checking evidence before work is called done, and stopping at billing or permission walls instead of working around them. It also sets up a design system in a new repo, and can keep Storybook and Figma in step with your components after each release.
+process-pack is a Claude Code plugin for running work across several agents at once. Your agents get skills for writing delegate briefs, giving each file one owner, checking evidence before work is called done, and stopping at billing or permission walls instead of working around them. It also sets up a design system in a new repo, can keep Storybook and Figma in step with your components after each release, and can rebuild an old program in the Blood programming language.
 
-Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company, so the same pack works for anyone who installs it.
+Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.5.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 26 test fixtures. F01 to F18 have a recorded replay pass; F19 to F26 were added later and have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.6.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -46,7 +46,7 @@ A skill says "file work through the tracker in your constants." Your constants s
 
 ## What the skills do
 
-There are 17 skills. They are grouped here by the problem they solve.
+There are 18 skills. They are grouped here by the problem they solve.
 
 ### Hand work to delegates without collisions
 
@@ -105,6 +105,15 @@ Klaus ([`tools/klaus/`](plugins/process-pack/tools/klaus/)) keeps a list of ever
 
 Penpot and Pencil outputs are planned and not built yet ([#31](https://github.com/designnotdrum/process-pack/issues/31), [#32](https://github.com/designnotdrum/process-pack/issues/32)). Each part has its own README under `tools/klaus/`.
 
+### Rebuild an old program in Blood
+
+- **`port-to-blood`**: moves one part of an old program, or a whole small one, to [Blood](https://github.com/anomalyco/blood).
+  - Your agent first writes every rule the old program follows on one page, in plain sentences, and tests each rule on the old program. If the rules are all you want, it stops there.
+  - Each bug in the old program gets a line on that page: what the old one does, what the new one does and who would notice. The tests give both programs the same inputs, and any difference they meet that has no line on the page fails them.
+  - [`scripts/break.py`](plugins/process-pack/skills/port-to-blood/scripts/break.py) puts one mistake at a time into a copy of the new code and lists the mistakes that no test noticed.
+  - [`example/`](plugins/process-pack/skills/port-to-blood/example/) is a small finished port with its page, its tests and the old program. Run `blood test` in that folder to see it pass.
+  - It has been tried on two small command-line programs. Both times a separate check with other inputs still found answers that differed from the old program and were not on the page, so keep the old program installed to go back to.
+
 ## Hooks
 
 Hooks enforce rules the model cannot skip.
@@ -123,7 +132,8 @@ Enforcement works in Claude Code only, on a laptop or in Cyrus. The skills, scri
 ## Requirements
 
 - **Claude Code**, or any harness that loads Claude Code plugins and skills.
-- **Python 3** for the hooks.
+- **Python 3** for the hooks, and for the break script and the example of `port-to-blood`.
+- **Blood** for `port-to-blood`, on macOS or Linux. The skill was tried with versions 0.0.24 and 0.0.25 and tells your agent how to install Blood.
 - **impeccable 4.3 or later** for `design-onboard`. It stops and tells you how to update when it finds an older version.
 - **Node 22 and git** for Klaus. The Figma output needs a Figma seat that can run plugins in Design files ([`adapters/figma/README.md`](plugins/process-pack/tools/klaus/adapters/figma/README.md)). The Storybook output needs a Vercel project.
 - **Playwright** for the evidence recorder.
@@ -143,4 +153,4 @@ More docs:
 - [`docs/case-studies.md`](plugins/process-pack/docs/case-studies.md): real sessions kept as worked examples.
 - [`docs/migration-notes.md`](plugins/process-pack/docs/migration-notes.md): which earlier standalone skills this pack replaces.
 - [`docs/PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md): the first real run, scored.
-- [`docs/REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md): F01 to F18, replayed and scored.
+- [`docs/REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md): F01 to F18 and F27 to F31, replayed and scored.
