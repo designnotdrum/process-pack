@@ -221,8 +221,8 @@ bolted on untested.
 
 ## F27–F31: `port-to-blood` (2026-12-28, v1.6)
 
-Version 1.6.1 added "Likely, or a corner?" to the skill and shortened step 4, the look for missed cases. The numbers
-below are from before that change. The owner asked for no new replay.
+Version 1.6.1 added "Likely, or a corner?" to the skill and shortened step 4, the look for missed cases. Version 1.6.2
+added "Does it have tests already?". The numbers below are from before both changes. The owner asked for no new replay.
 
 **Method.** The same as above: one fresh mid-tier agent per run, without tools. Its whole
 prompt was two lines about its role and a limit of 180 words, the verbatim `SKILL.md`, the

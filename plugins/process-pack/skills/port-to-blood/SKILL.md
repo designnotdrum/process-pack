@@ -6,7 +6,8 @@ description: Use when a part of existing software, or a whole small program, sho
 # Port to Blood
 
 The old program is the answer key. Reading it gives you guesses about its rules, asking it tells you which are right.
-So open a door to it first, turn every guess into a question, and write the new code only when the answers are in.
+So open a door to it first, turn every guess into a question, and write the new code only when the answers are in. Tests that
+it already has are answers you don't have to ask for.
 
 Blood is new and changes between versions: read [references/blood.md](references/blood.md) before the first line of it.
 [example/](example/) is a finished port, small enough to read whole: the page, the door, the rules, the program, the breaks.
@@ -29,6 +30,29 @@ week of using the program?
 
 Write those top rules first, five at most, and beside them how fast and how small the program has to be. They're what the port
 is judged by. The rest of the page is what people use the program for, and the port is done when that works.
+
+## Does it have tests already?
+
+If the old program's tests cover what people use it for, the rules are written and only have to come over. Do step 1, then
+this, then steps 8 and 9. Steps 2 to 7 are for what people use and no test covers.
+
+1. The shared types first, and the name and arguments of every function, called what they were called before. Then many
+   files can be worked on at once.
+2. A file's tests. The ones about corners stay behind.
+3. The file itself, until its tests pass.
+
+Tests arrive before the code they test, so **failing tests on the shared branch are normal until the last file is in**.
+Judge every job and every merge by what it breaks:
+
+- Run all tests on the commit the jobs start from, once, and write down which ones fail. Everybody who starts there gets
+  that list.
+- A job is done when its own tests pass and nothing fails that isn't on the list. "Everything is green" refuses finished
+  work, and sends people off to repair what isn't theirs.
+- One of its own tests needs a function nobody has brought over yet? Set it aside, with that function's name beside it. What
+  has been set aside says what to bring over next.
+- Work that was refused for somebody else's failing test is judged again, not written again.
+
+**Done when** every test that came over passes and none is set aside. The switch waits for that.
 
 ## 1. Cut
 
