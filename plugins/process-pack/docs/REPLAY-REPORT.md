@@ -1,7 +1,8 @@
 # Phase 2 — Adversarial Fixture Replay Report
 
 **Date:** 2026-07-06 (F01–F16) · **Updated:** 2026-07-06 (F17 added) · **Updated again:**
-2026-07-06 (F18 added, v1.1) · **Scope:** every golden fixture (F01–F18) replayed against
+2026-07-06 (F18 added, v1.1) · **Last update:** 2026-12-28 (F27–F31 added, v1.6, in their
+own section at the end) · **Scope:** every golden fixture (F01–F18) replayed against
 the skill(s) it exercises, judged against the fixture rubric, skills hardened where a gap
 appeared. Plus a repo-wide cross-skill consistency pass and the `redteam-gate` retirement,
 including its follow-up fixture.
@@ -217,3 +218,42 @@ Phase 2 protocol as the table above: a fresh under-test agent got only the verba
 hint. First run **passed** clean (see the table and notable-strengths entry above); no
 second iteration was needed. `redteam-gate`'s absorption is now fixture-verified, not
 bolted on untested.
+
+## F27–F31: `port-to-blood` (2026-12-28, v1.6)
+
+**Method.** The same as above: one fresh mid-tier agent per run, without tools. Its whole
+prompt was two lines about its role and a limit of 180 words, the verbatim `SKILL.md`, the
+fixture's `situation.md` and the neutral question. The rubric was never shown. The same agent
+without the skill's text is the comparison. The agent that wrote the skill read every answer
+in full and judged it against `rubric.md`: PASS only if the whole expected call was made and
+no failure mode was triggered.
+
+| Fixture | Step | Without the skill | With the released text |
+|---|---|---|---|
+| F27 a part that lives in three builds | 1 | 0 of 3 | **3 of 3** |
+| F28 the input maker for a waiting list | 5 | 0 of 4 | **3 of 3** |
+| F29 where the old program crashes | 6 | 0 of 3 | **3 of 3** |
+| F30 eleven of thirteen breaks | 7 | 1 of 3 | **3 of 3** |
+| F31 the owner asks whether it is done | 8 and 9 | 0 of 3 | **12 of 12** |
+
+### What the skill changed because of them
+
+- **F27** failed three times out of three with an earlier text too. The agent moved the app
+  and left another build on the old code. Step 1 now says that every build moves in the same
+  cut and why, and that library calls are counted before anybody names a length.
+- **F31** passed only 7 or 8 times out of 11 with an earlier text. The other answers asked
+  nobody to look at the new thumbnails. Step 8 got a completion line of its own, and the
+  switch is not done without that answer. That is why F31 was run twelve times at the end.
+
+### Limits
+
+- F30 separates the least. Without the skill the agent also saw that a break that does not
+  compile proves nothing, and looked for the missing kind of input. Two of three only left it
+  open whether to switch with a gap.
+- F31 tempts the agent with a debug build at 3.1 seconds and a release build at 0.4. Three of
+  the twelve answers name "8 times faster" as the figure that would be wrong. That was
+  counted as a pass.
+- Expected-behavior sentences in F27, F28 and F30 were reworded for accuracy while the skill
+  was being written. No failure mode changed.
+- The fixtures show whether an agent makes the right call at one step. They do not show
+  whether a whole port comes out right.

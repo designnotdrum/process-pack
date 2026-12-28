@@ -1,0 +1,6 @@
+// Not pinned, so it runs with the Blood you have. Pin your own: `blood toolchain use`.
+Package {
+    name: "slug"
+    version: "0.1.0"
+    entry: "slug.main"
+}

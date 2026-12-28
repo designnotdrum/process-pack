@@ -1,0 +1,34 @@
+namespace slug
+
+const LONGEST: u64 = 20
+
+fn is_kept(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') }
+
+/// The part of a web address made from a title.
+pub fn slug_of(title: str) -> str {
+    let slug = ""
+    let gap = false
+    // The old one makes two letters of an İ, an i and a dot. Blood's lower makes one.
+    for c in std.bytes.of_str(title.replace("İ", "i\u{307}").lower()) {
+        if !is_kept(c) { gap = true; continue }
+        if gap && !slug.is_empty() { slug.push_byte('-') }
+        gap = false
+        slug.push_byte(c)
+    }
+    let end = std.num.min(slug.len(), LONGEST)
+    if end > 0 && slug.byte(end - 1) == '-' { end -= 1 }
+    slug[0..end].clone()
+}
+
+/// The program around it. The number it returns is the exit code.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } { run()? }
+
+/// All of `main`, because no test may call `main` itself.
+fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    if std.sys.Env.arg(0) is .Some(title) {
+        std.sys.Stdio.write_out(slug_of(title))?
+        return 0
+    }
+    std.sys.Stdio.eprintln("slug: no title given")
+    1
+}

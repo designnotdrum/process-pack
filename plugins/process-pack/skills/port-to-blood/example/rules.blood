@@ -1,0 +1,55 @@
+namespace slug
+
+// A rule looks at what went in and what came out, and says yes or no. So the same rule judges the old program, the new
+// code and a line from a real log. It never uses the new code's own helpers or constants: a mistake in there would hide.
+
+const KEPT: str = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+fn may_stay(c: u8) -> bool { std.bytes.find_byte_opt(std.bytes.of_str(KEPT), c) is .Some(_) }
+
+/// What's kept of a title, piece by piece. An İ leaves an i and a gap.
+fn pieces(title: str) -> Vec<str> {
+    let text = ""
+    for c in std.bytes.of_str(title.replace("İ", "i ").lower()) {
+        text.push_byte(if may_stay(c) { c } else { ' ' })
+    }
+    text.split_whitespace()
+}
+
+/// Rule 1. Small letters, digits and dashes, nothing else.
+fn rule_1(slug: str) -> bool {
+    for c in std.bytes.of_str(slug) { if !may_stay(c) && c != '-' { return false } }
+    true
+}
+
+/// Rule 2. Never a dash at either end, and never two in a row.
+fn rule_2(slug: str) -> bool { !slug.starts_with("-") && !slug.ends_with("-") && !slug.contains("--") }
+
+/// Rule 3. At most 20 characters.
+fn rule_3(slug: str) -> bool { slug.len() <= 20 }
+
+/// Rule 4. A title with nothing to keep gives an empty answer, any other title doesn't.
+fn rule_4(title: str, slug: str) -> bool { slug.is_empty() == pieces(title).is_empty() }
+
+/// Rule 5. The pieces stay in their order, with one dash in between, and as much of them as fits.
+fn rule_5(title: str, slug: str) -> bool {
+    let whole = std.text.join(pieces(title), "-")
+    let most = whole[0..std.num.min(whole.len(), 20)]
+    slug == most || (most.ends_with("-") && slug == most[0..19])
+}
+
+/// The first rule that this answer breaks.
+fn broken_rule(title: str, slug: str) -> Option<str> {
+    if !rule_1(slug) { return .Some("rule 1") }
+    if !rule_2(slug) { return .Some("rule 2") }
+    if !rule_3(slug) { return .Some("rule 3") }
+    if !rule_4(title, slug) { return .Some("rule 4") }
+    if !rule_5(title, slug) { return .Some("rule 5") }
+    .None
+}
+
+/// What the new code says where the old program is wrong, one line per fault. Everywhere else both say the same.
+fn corrected(old: str) -> str {
+    if old.len() == 20 && old.ends_with("-") { return old[0..19].clone() } // Fault 1: the cut can leave a dash.
+    old.clone()
+}

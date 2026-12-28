@@ -1,0 +1,26 @@
+namespace slug
+
+const CASES: u64 = 5000
+
+/// Only what the rules are about, the first and last of every range and the marks right beside them: random letters would
+/// hardly ever put two marks in a row, or one at the cut. The last two are the only letters outside ASCII that turn into a
+/// plain one: a Kelvin sign and İ.
+fn a_title(mut random: std.Tape) -> str {
+    let marks = ["a", "z", "`", "{", "A", "Z", "@", "[", "0", "9", "/", ":", " ", "-", "\t", "é", "\u{212A}", "İ"]
+    let title = ""
+    for _ in 0..random.pick(40) { title.push(marks[random.pick(marks.len())]) }
+    title
+}
+
+/// The titles somebody thought of, the ones the reader without the code asked about, one longer than any real one, and the
+/// generated ones.
+fn titles() -> Vec<str> {
+    let made: Vec<str> = ["", "-", "é", "Hello, World!", "İstanbul"]
+    for length in 19..22 { made.push(std.text.repeat("a", length)) }
+    for asked in ["The Quick Brown Fox Jumps", "Café", "Cafe\u{301}", "Straße", "Привет", "10 m²", "Rock - Paper", "-40 °C", "--help"] {
+        made.push(asked.clone())
+    }
+    made.push(std.text.repeat("Ham & Eggs ", 10000))
+    for seed in 0..CASES { let random = std.tape.fresh(seed); made.push(a_title(mut random)) }
+    made
+}

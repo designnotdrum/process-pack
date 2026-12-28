@@ -1,0 +1,48 @@
+namespace slug
+
+// Step 5: these two tests ran before there was any new code.
+
+/// Ask the old program everything in one start: starting it takes a hundred times as long as answering.
+fn old_slugs(titles: Vec<str>) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad } {
+    let dir = std.test.TempDir.with_prefix("slug")?
+    defer std.test.TempDir.close_quiet(move dir)
+    let questions = dir.join("titles.json")?
+    std.sys.write_text(questions, std.json.encode(titles))?
+    let ask = std.sys.command("python3")
+    for word in ["-I", "old/ask.py", questions] { std.sys.arg(mut ask, word) }
+    std.json.decode<Vec<str>>(std.sys.Process.run(ask)?.stdout)?
+}
+
+/// Of everything that's wrong, the one with the shortest title: that's the easiest to think about.
+fn shortest(wrong: Vec<(str, str)>) -> str {
+    let best: Option<u64> = .None
+    for i in 0..wrong.len() {
+        if best is .Some(b) && wrong[b].0.len() <= wrong[i].0.len() { continue }
+        best = .Some(i)
+    }
+    if best is .Some(b) { "'${wrong[b].0}': ${wrong[b].1} (${wrong.len()} wrong in all)" } else { "nothing" }
+}
+
+test "Every rule says no to a wrong answer" {
+    assert broken_rule("Ham & Eggs", "Ham & Eggs") == .Some("rule 1")
+    assert broken_rule("Ham & Eggs", "ham--eggs") == .Some("rule 2")
+    assert broken_rule("Ham, eggs and some toast", "ham-eggs-and-some-toast") == .Some("rule 3")
+    assert broken_rule("Ham & Eggs", "") == .Some("rule 4")
+    assert broken_rule("Ham & Eggs", "eggs-ham") == .Some("rule 5")
+}
+
+test "Old: every rule holds, once the faults we know are corrected" {
+    provide { std.sys.Host } {
+        let asked = titles()
+        let said = old_slugs(asked)?
+        let wrong: Vec<(str, str)> = []
+        let faults: u64 = 0
+        for i in 0..asked.len() {
+            let right = corrected(said[i])
+            if right != said[i] { faults += 1 }
+            if broken_rule(asked[i], right) is .Some(rule) { wrong.push((asked[i].clone(), rule)) }
+        }
+        assert shortest(wrong) == "nothing"
+        assert faults > 0
+    }
+}
