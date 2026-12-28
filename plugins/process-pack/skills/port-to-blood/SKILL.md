@@ -15,6 +15,21 @@ Lead. Decide what you can find out or judge yourself, say it in one line, and go
 fault's line or the day of the switch at any time, and a step left out on their word is named in the report. Write down the
 time (`date`) at the start of every step: the report needs it.
 
+## Likely, or a corner?
+
+Ask this about every situation, in every step, before you spend anything on it: would somebody run into it in a normal
+week of using the program?
+
+- **Likely:** it gets a rule, or a place under one.
+- **A corner:** it gets nothing. No rule, no line on the page, no code, no ticket. The new program does there whatever comes
+  out by itself.
+- **A corner where something gets sent, paid, deleted, lost, or shown to the wrong person:** don't collect these either. One
+  rule on top of the page rules them all out ("Nothing is sent without a yes"). It's held in one place that everything has to
+  pass, and tested there with all the input you can make.
+
+Write those top rules first, five at most, and beside them how fast and how small the program has to be. They're what the port
+is judged by. The rest of the page is what people use the program for, and the port is done when that works.
+
 ## 1. Cut
 
 Pick one part with a clear edge, small enough to switch in one go. A big module is several cuts, the ones that call
@@ -58,13 +73,13 @@ Nothing you ask may act on the real world: what sends, deletes, pays or moves so
 ## 3. Map
 
 A rule is one plain sentence about what somebody can count on, the way you'd say it to them, then where it comes from, and
-the situations that could break it with what should come out:
+the likely situations that could break it with what should come out:
 
 > **3. At most 20 characters.** `slug.py:4`
 > Try 19, 20 and 21 letters (the last one goes), and a space as the 20th character (no dash stays behind).
 
 The line in bold says what happens, in the words of the people who use it: "A seat stays reserved for ten minutes after you
-picked it", not "the TTL is set on insert". Odd corners, the values around a limit and names from the code go under Try.
+picked it", not "the TTL is set on insert". The values around a limit and names from the code go under Try.
 
 Sources: the tests, the code, the history (`git log`, tickets, what was fixed and why), the docs, the callers, the real
 logs. If the part and its tests fit in one read, read them yourself. If not, one reader per source, side by side:
@@ -75,20 +90,20 @@ logs. If the part and its tests fit in one read, read them yourself. If not, one
 
 Unsure about a rule? Ask through the door, it takes seconds.
 
-**Done when** every branch of the old code has a rule or is named dead, with the reason, and somebody who uses the program,
+**Done when** every branch of the old code has a rule, or is named dead or a corner, and somebody who uses the program,
 but never saw its code, could follow every line in bold.
 
 ## 4. What did we miss?
 
 Everybody who has read the code has its blind spots. Give the page, without the code, to a fresh agent:
 
-> Here is a page of rules for <what it does, who uses it>. You don't get the code, don't look for it. Which everyday
-> situation does no rule cover, and where do two rules answer differently? For each: the situation, and what you'd expect
-> to come out. Likeliest first, twelve at most. Then the numbers of the rules that somebody who only uses the program
-> couldn't follow, with the words that stop them.
+> Here is a page of rules for <what it does, who uses it>. You don't get the code, don't look for it. Which situation that
+> somebody runs into in a normal week does no rule cover, and where do two rules answer differently? For each: the
+> situation, and what you'd expect to come out. Likeliest first, five at most, and "nothing" is a good answer. Then the
+> numbers of the rules that somebody who only uses the program couldn't follow, with the words that stop them.
 
-Expect about ten finds, even on a page that looks complete. Ask the old program each one, and put the answer on the page:
-as a rule, as a line about what goes in or comes out, as a fault, or as outside this cut. The page says how many were found.
+Drop every corner that comes back. Ask the old program the rest, and put the answer on the page: as a rule, as a line about
+what goes in or comes out, as a fault, or as outside this cut. Ask once: a second look only brings corners.
 
 **Done when** every find has its place there, and the rules nobody could follow are written again.
 
@@ -102,7 +117,7 @@ file reads that file its own way, the simplest there is.
 Hand every rule a wrong answer you made up, and see it say no. Then look for a wrong answer that gets past all of them: that
 one is a missing rule.
 
-Write the input maker from the rules: only things they are about, the first and last of every range, the limit and one
+Write the input maker from the rules: only things they are about, and no corners except for the top rules. The first and last of every range, the limit and one
 either side, nothing at all, something far longer than any you've seen, letters that aren't ASCII, the same thing twice.
 For every tie, default and fallback, inputs where the wrong choice gives another answer: if the first by number is also the
 first by time, sorting by either one passes. For every value that comes from somewhere else (a file, a server, a setting)
@@ -120,13 +135,14 @@ own coverage tool. For a shell script `PS4='+$LINENO ' bash -x` shows the lines,
 that nobody reached needs another kind of input, or is dead.
 
 **Done when** every rule has said no once, and passes on the old program or has its fault on the list, every branch was
-reached or is named dead, and the page and the rules are committed, before there's any code for them to judge. If the project
+reached or is named dead or a corner, and the page and the rules are committed, before there's any code for them to judge. If the project
 has a script that checks every change, run it now: what it refuses is cheap to change today.
 
 ## 6. Decide every fault
 
-"Exactly the same" and "fix the bugs" pull against each other, so every fault gets its own line on the page: what the old
-one does, what the new one does, who would notice. Look for callers who rely on the fault.
+A fault that nobody runs into in a normal week isn't worth a line: the new program does what the old one does, or whatever
+comes out by itself, and its input isn't made. For the others "exactly the same" and "fix the bugs" pull against each other, so
+each gets its own line on the page: what the old one does, what the new one does, who would notice. Look for callers who rely on the fault.
 
 - **Nobody relies on it:** fix it, no bigger than the fault.
 - **Somebody does:** keep it. The line says who, and the rule says what really happens.

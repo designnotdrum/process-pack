@@ -1,5 +1,5 @@
 {
   "name": "process-pack",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Model-portable orchestration process: skills are generic, constants carry the specifics."
 }
