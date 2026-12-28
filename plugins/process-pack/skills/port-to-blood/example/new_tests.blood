@@ -1,0 +1,40 @@
+namespace slug
+
+// Step 7: the new code against the rules and against the old program.
+
+test "New: every rule holds" {
+    let wrong: Vec<(str, str)> = []
+    for title in titles() {
+        if broken_rule(title, slug_of(title)) is .Some(rule) { wrong.push((title.clone(), rule)) }
+    }
+    assert shortest(wrong) == "nothing"
+}
+
+test "Both: the same answer, apart from the faults we know" {
+    provide { std.sys.Host } {
+        let asked = titles()
+        let said = old_slugs(asked)?
+        let wrong: Vec<(str, str)> = []
+        for i in 0..asked.len() {
+            let new = slug_of(asked[i])
+            let want = corrected(said[i])
+            if new != want { wrong.push((asked[i].clone(), "new '$new', should be '$want'")) }
+        }
+        assert shortest(wrong) == "nothing"
+    }
+}
+
+/// The whole program without starting it: Blood's own stand-ins hand it the arguments and catch what it prints.
+fn program(args: [str]) -> (u8, str, str) fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        for arg in args { std.sys.Env.Test.push_arg(arg) }
+        let code = run()?
+        (code, std.sys.Stdio.Capture.stdout_text()?, std.sys.Stdio.Capture.stderr_text()?)
+    }
+}
+
+test "The program: a title gives its slug, no title an error (fault 2)" {
+    assert program(["Ham & Eggs"])? == (0, "ham-eggs", "")
+    assert program(["Ham & Eggs", "ignored"])? == (0, "ham-eggs", "")
+    assert program([])? == (1, "", "slug: no title given\n")
+}

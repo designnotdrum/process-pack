@@ -1,0 +1,205 @@
+---
+name: port-to-blood
+description: Use when a part of existing software, or a whole small program, should be rebuilt in Blood (`.blood`), or when someone wants every rule an existing program follows written down and tested before it is changed, replaced or rewritten.
+---
+
+# Port to Blood
+
+The old program is the answer key. Reading it gives you guesses about its rules, asking it tells you which are right.
+So open a door to it first, turn every guess into a question, and write the new code only when the answers are in.
+
+Blood is new and changes between versions: read [references/blood.md](references/blood.md) before the first line of it.
+[example/](example/) is a finished port, small enough to read whole: the page, the door, the rules, the program, the breaks.
+
+Lead. Decide what you can find out or judge yourself, say it in one line, and go on. The owner can change the cut, a
+fault's line or the day of the switch at any time, and a step left out on their word is named in the report. Write down the
+time (`date`) at the start of every step: the report needs it.
+
+## 1. Cut
+
+Pick one part with a clear edge, small enough to switch in one go. A big module is several cuts, the ones that call
+nothing else first. Start the page, `RULES.md` beside the new code, or wherever the project already keeps such pages,
+in the project's own form if it has one:
+
+- what goes in and what comes out, with everything that counts: arguments, environment, files, clock, network, exit code,
+  error text;
+- every caller, also the ones outside the code (a settings file, a timer, a page of instructions), and what each one does
+  today when it gets no answer, a late one, or an error;
+- every build that contains the part: another platform, a switch at build time, a second program. All of them move in this
+  cut, because one build left on the old code keeps all of it alive. One that nobody seems to use is taken out first: tell
+  the owner what shows that, and go on unless they object. If Blood doesn't run where one of them does, ask the owner
+  before you start;
+- what the old code gets from libraries. Count its text patterns and library calls before you say how long anything will be:
+  one line with a library can be a page without. Look for a Blood package first
+  ([references/blood.md](references/blood.md)). What has none becomes a cut of its own, before the parts that need it;
+- what stays outside this cut, and the few lines of the old language that will call the new part.
+
+**Done when** a search for callers and builds turns up nothing that isn't on the page.
+
+## 2. Open the door
+
+Build a way to ask the old program that changes nothing about what it does. Which one depends on the part:
+
+- **It only answers** (a function, a filter, the logic inside an app): a small program in the old language that calls it,
+  takes a file of questions and gives the answers. In Python a few lines, in Rust an `examples/ask.rs`, or an `#[ignore]`
+  test for what only the crate itself can reach. Starting a program takes far longer than answering, so many questions per
+  start.
+- **It talks to others** (files, network, other programs, the clock): what it asks them is part of what comes out. Put a
+  stand-in in front of each. One case is one file: what goes in, what the stand-ins answer, what came out, what they were
+  asked, in order. What changes by itself (a port, a temp folder, the time) gets a fixed name in there. One runner takes a
+  case and either program, several side by side. Ask the old program each case once and keep its answer in the file, so every
+  later run only waits for the new one. If somebody changes the old program before the switch, ask it again.
+- **It can't run outside its app:** the old language's tests call both, with the Blood code linked in as a library.
+
+Nothing you ask may act on the real world: what sends, deletes, pays or moves something gets a stand-in first, or isn't asked.
+
+**Done when** the door gives back three answers you already knew.
+
+## 3. Map
+
+A rule is one plain sentence about what somebody can count on, the way you'd say it to them, then where it comes from, and
+the situations that could break it with what should come out:
+
+> **3. At most 20 characters.** `slug.py:4`
+> Try 19, 20 and 21 letters (the last one goes), and a space as the 20th character (no dash stays behind).
+
+The line in bold says what happens, in the words of the people who use it: "A seat stays reserved for ten minutes after you
+picked it", not "the TTL is set on insert". Odd corners, the values around a limit and names from the code go under Try.
+
+Sources: the tests, the code, the history (`git log`, tickets, what was fixed and why), the docs, the callers, the real
+logs. If the part and its tests fit in one read, read them yourself. If not, one reader per source, side by side:
+
+> Read only <source> of <part>. Give back rules: one plain sentence each about what somebody can count on, where it says so
+> (file and line, ticket, log line), and the situations that could break it with what should come out. Then what surprised
+> you, and what looks dead. No advice.
+
+Unsure about a rule? Ask through the door, it takes seconds.
+
+**Done when** every branch of the old code has a rule or is named dead, with the reason, and somebody who uses the program,
+but never saw its code, could follow every line in bold.
+
+## 4. What did we miss?
+
+Everybody who has read the code has its blind spots. Give the page, without the code, to a fresh agent:
+
+> Here is a page of rules for <what it does, who uses it>. You don't get the code, don't look for it. Which everyday
+> situation does no rule cover, and where do two rules answer differently? For each: the situation, and what you'd expect
+> to come out. Likeliest first, twelve at most. Then the numbers of the rules that somebody who only uses the program
+> couldn't follow, with the words that stop them.
+
+Expect about ten finds, even on a page that looks complete. Ask the old program each one, and put the answer on the page:
+as a rule, as a line about what goes in or comes out, as a fault, or as outside this cut. The page says how many were found.
+
+**Done when** every find has its place there, and the rules nobody could follow are written again.
+
+## 5. Ask the old program
+
+Each rule becomes a Blood function of what went in and what came out, that says yes or no, with the rule's number in its
+comment. That's all it looks at: not which case this is, so it can judge the old program, the new code and a line from
+yesterday's log, and not the new code's helpers or constants, because a mistake in there would hide itself. A rule about a
+file reads that file its own way, the simplest there is.
+
+Hand every rule a wrong answer you made up, and see it say no. Then look for a wrong answer that gets past all of them: that
+one is a missing rule.
+
+Write the input maker from the rules: only things they are about, the first and last of every range, the limit and one
+either side, nothing at all, something far longer than any you've seen, letters that aren't ASCII, the same thing twice.
+For every tie, default and fallback, inputs where the wrong choice gives another answer: if the first by number is also the
+first by time, sorting by either one passes. For every value that comes from somewhere else (a file, a server, a setting)
+also: missing, null, another kind, like a number, true or a list where text belongs, and the same value written another way,
+like `1e3`, `1.50`, `-0` or a space in front. That's where a new language differs first. Everybody it talks to is also gone,
+too late, or cut off halfway. Few possible inputs? Take them all.
+
+Run every rule on the old program, then on real logs if there are any. Real people's data stays out of the project: a case
+from a log gets made-up names. Ask the old program only what it answers quickly: bigger inputs are for the rules alone, on the
+new code.
+
+When a rule fails, ask what the people who use the program would call wrong. The rule? You misread it, so correct it. The
+answer? That's a fault, so it goes on the list. Then measure which branches of the old code those inputs reached, with its
+own coverage tool. For a shell script `PS4='+$LINENO ' bash -x` shows the lines, and the branches are yours to check. One
+that nobody reached needs another kind of input, or is dead.
+
+**Done when** every rule has said no once, and passes on the old program or has its fault on the list, every branch was
+reached or is named dead, and the page and the rules are committed, before there's any code for them to judge. If the project
+has a script that checks every change, run it now: what it refuses is cheap to change today.
+
+## 6. Decide every fault
+
+"Exactly the same" and "fix the bugs" pull against each other, so every fault gets its own line on the page: what the old
+one does, what the new one does, who would notice. Look for callers who rely on the fault.
+
+- **Nobody relies on it:** fix it, no bigger than the fault.
+- **Somebody does:** keep it. The line says who, and the rule says what really happens.
+- **It crashes:** the new one stops there too, and says in one line what's wrong. An empty or default answer would pass for a
+  real one. Was it one bad entry among good ones? Then the good ones still come out, and the bad one is named.
+
+Decide it yourself. Take it to the owner only when both answers are reasonable and what they want can't be found out.
+
+In Blood that list is code too, so a difference that isn't on it fails, and so does a fix that does something else than its
+line says. Which form depends on where the right answer comes from:
+
+- **From the old answer:** one function, and the comparison is `new == corrected(old)`.
+- **Only from what went in,** like a file the old one stopped reading halfway: the rules decide. Where the old answer obeys
+  them all, `new == old`. Where it breaks one, a function of the input says which fault on the list that is, and the new
+  answer obeys them all.
+
+**Done when** every fault has its line, and the inputs hit each one at least once.
+
+Only the rules were wanted? Stop here. The page and the tests are worth having by themselves.
+
+## 7. Write the Blood code
+
+Write until every rule passes on it and the comparison finds nothing. Where the old code checks a list piece by piece, do the
+same: checked as one joined text, it gives other answers. A buffer gets its size from the input: with a fixed size, the first
+long name costs the whole answer.
+
+Then break it on purpose, one break for every rule that matters, every limit and every fallback:
+
+    python3 <this skill>/scripts/break.py breaks.json
+
+A missed break means a rule or a kind of input is missing. Add that, not a test for that one break. For a limit that's too
+long to wait for, like two minutes: if the new code asks the clock, a test moves the clock. If it waits for somebody else, a
+stand-in answers after two seconds, one break shortens the limit to one, and you look at the number itself, because no test
+sees it.
+
+Every break costs one full run of the tests: the script's first lines say how to do a part of the list, or use another
+command than `blood test`. Run it on the machine where the tests run, it only needs Python 3. Start a run that outlasts your
+turn on its own, with a log and its process number, or it ends when the turn does.
+
+**Done when** the rules and the comparison pass and every break is caught, in a run that wasn't answered from the cache.
+
+## 8. Ask what only a person can tell
+
+A rule can be wrong with every test green. Before the switch, ask the owner about what you can't see from here: how it
+looks, sounds or feels, or what a machine really does. In everyday words, one question at a time, never "is this rule
+right?".
+
+**Done when** the owner has answered, or the page says that this part has nothing like that. No answer yet? Get the rest
+ready, and leave the switch to them.
+
+## 9. Switch
+
+- Tell the owner, then point each caller on the page at the new program: a link, a path in its settings, or the few lines
+  from step 1. If the part sends, deletes, pays or moves something, wait for their yes.
+- Keep the old program installed beside the new one, with the one command that goes back to it. For a part of a larger
+  program, going back is its previous release, and the old code stays only in the tests, as the answer key (in Rust,
+  `#[cfg(test)]` on its `mod` line).
+- Make the new one fail on purpose and look at what each caller on the page does. A missing answer must never look like a
+  real one: a zero can be one.
+- Prove that the new one is what runs now, from the outside: its path, its version, a line in the log.
+- Read the last lines of every check and review. One that ran out of time also says "completed".
+- Measure the old and the new one now, one after the other, on the same machine and in the same kind of build: size, start,
+  memory, speed, build time. Older figures don't count. If the new one is clearly worse where it counts, stay with the old
+  one and say so.
+
+**Done when** a caller got a real answer from the new program, going back was tried once, and the owner's answer from step 8
+is in.
+
+## Report
+
+What moved. Every fault, with what changes for whom. How sure you are: which rules were tried on every possible input, which
+on how many samples, which not at all. Before and after. The command for going back. Minutes per step. What the owner said
+in step 8.
+
+Rules in tests don't hold the order of events when two things happen at once, what somebody else's server does, or what a
+model writes. If the part depends on one of these, say so on the page and in the report.

@@ -1,0 +1,12 @@
+[
+  ["keeps capitals out", "slug.blood", ".lower()", ".clone()"],
+  ["forgets the dot of an İ", "slug.blood", "i\\u{307}", "i"],
+  ["cuts one letter late", "slug.blood", "const LONGEST: u64 = 20", "const LONGEST: u64 = 21"],
+  ["cuts one letter early", "slug.blood", "const LONGEST: u64 = 20", "const LONGEST: u64 = 19"],
+  ["leaves the dash at the cut", "slug.blood", "end -= 1", "end -= 0"],
+  ["starts with a dash", "slug.blood", "gap && !slug.is_empty()", "gap"],
+  ["leaves no dash in between", "slug.blood", "slug.push_byte('-')", ""],
+  ["forgets the 9", "slug.blood", "c <= '9'", "c < '9'"],
+  ["keeps the brace after the z", "slug.blood", "c <= 'z'", "c <= '{'"],
+  ["ends well without a title", "slug.blood", "given\")\n    1", "given\")\n    0"]
+]
