@@ -62,7 +62,9 @@ for each: what the test expects, and the place in the new code where that gets l
   comes back failed or patched in twenty spots, because nobody was allowed to touch what's really missing.
 - **Look there first:** what the old framework or library did without being asked, and nobody ported because no line of the
   old code says it. Sending a key to whatever has the focus, telling a screen how large it became, a default color,
-  animations, retries, closing files. Compare what the new code asks for with what something really acts on.
+  animations, retries, closing files. Read the old framework's docs before you hunt for these by hand: list what they say
+  it does by itself, cross off what the program doesn't use, and look up who does the rest in the new code. What nobody
+  does is a gap you've found without a failing test. Best done at the start, with the cut.
 - **Tests have to run the same path as the program.** If the tests have a stand-in for the window, the server or the main
   loop, everything it does by itself is untested in the real one. Move that into one place that both call.
 - **Search for finished functions that nobody calls,** and for tests that were never run because they don't compile. A script
@@ -71,7 +73,7 @@ for each: what the test expects, and the place in the new code where that gets l
   again: many will have turned by themselves.
 
 Stop and sort again when a second try at the same tests fails, or when a third fault looks like one you've already fixed.
-No test names what the old framework did for free, so also use both programs side by side, and look.
+The docs' list won't have everything, so at the end use both programs side by side, and look.
 
 **Done when** every test that came over passes and none is set aside. The switch waits for that.
 
