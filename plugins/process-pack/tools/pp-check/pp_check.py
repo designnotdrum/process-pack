@@ -392,7 +392,8 @@ def cmd_bisect(cwd, good_ref, bad_ref="HEAD", lane="auto"):
         print(res.stdout)
         culprit = None
         for line in res.stdout.splitlines():
-            if "is the first bad commit" in line:
+            # Newer git quotes the term: "is the first 'bad' commit"
+            if "is the first bad commit" in line.replace("'", ""):
                 culprit = line.split()[0]
                 break
         if culprit:
