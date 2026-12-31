@@ -4,7 +4,7 @@ process-pack is a Claude Code plugin for running work across several agents at o
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.6.3. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.7.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -46,7 +46,7 @@ A skill says "file work through the tracker in your constants." Your constants s
 
 ## What the skills do
 
-There are 18 skills. They are grouped here by the problem they solve.
+There are 19 skills. They are grouped here by the problem they solve.
 
 ### Hand work to delegates without collisions
 
@@ -59,6 +59,7 @@ There are 18 skills. They are grouped here by the problem they solve.
 
 - **`lane-board`**: keeps `board.json` as the one record of lane state, written on every change. It survives context compaction and works as a standup summary.
 - **`notification-triage`**: sorts each delegate completion into done with evidence, stalled, failed or suspect before anything is reported as done. A delegate that says "waiting for my monitor" is resumed, not reported as finished.
+- **`fleet-triage`**: when a multi-agent run stalls, PRs pile up, quota spikes or disk fills across build machines, takes one read-only snapshot across all environments, stops relay chatter and orphaned parent wakes, clears superseded drafts, and restores deterministic disk and landing throughput.
 - **Board viewer** ([`board-viewer/`](plugins/process-pack/board-viewer/)): shows one `board.json` as a Gantt chart of lanes over time and as a Kanban board by state. It can be published as a single file to check from a phone.
 
 ### Ship only what is verified
