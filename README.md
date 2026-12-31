@@ -4,7 +4,7 @@ process-pack is a Claude Code plugin for running work across several agents at o
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.8.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.8.1. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -78,7 +78,7 @@ There are 20 skills. They are grouped here by the problem they solve.
 - **`desk-research`**: before you commit to a technical or design direction, gathers prior art into a source list, a summary and candidate directions.
 - **`pp-init`**: the setup interview above, plus the step that turns repeated corrections into proposed rules.
 - **`pp-upgrade`**: audits any repo against the L0 to L4 harness maturity ladder, advances it one rung at a time by writing `.process/harness.json`, `.process/principles.md`, and `.process/goals.md`, adds a managed pointer block to `AGENTS.md` (and optional `.githooks/` shims for non-plugin runtimes), and proves each new gate fails closed before the upgrade pull request opens.
-- **Harness check and benchmark tools** ([`tools/pp-check/`](plugins/process-pack/tools/pp-check/), [`tools/abba-bench/`](plugins/process-pack/tools/abba-bench/)): `pp_check.py audit` prints a read-only L0 to L4 readiness scorecard for any repo (with `--json` for scripts). `pp_check.py` routes checks by changed files (`fast_portable` vs `full_native`), fails closed when zero tests run, records exact-SHA check and independent-review receipts under `<git-common-dir>/process-pack/`, and bisects failed commit batches with `pp_check.py bisect`. `abba_bench.py` runs any repo benchmark interleaved (`A-B-B-A`) between base and `HEAD` in detached worktrees and blocks regressions past the configured percentage limit.
+- **Harness check and benchmark tools** ([`tools/pp-check/`](plugins/process-pack/tools/pp-check/), [`tools/abba-bench/`](plugins/process-pack/tools/abba-bench/)): `pp_check.py audit` prints a read-only L0 to L4 readiness scorecard for any repo (with `--json` for scripts). `pp_check.py` routes checks by changed files (`fast_portable` vs `full_native`), fails closed when zero tests run, records exact-SHA check and independent-review receipts under `<git-dir>/process-pack/` (one set per worktree), and bisects failed commit batches with `pp_check.py bisect`. `abba_bench.py` runs any repo benchmark interleaved (`A-B-B-A`) between base and `HEAD` in detached worktrees and blocks regressions past the configured percentage limit.
 
 ### Start a repo with a real design system
 

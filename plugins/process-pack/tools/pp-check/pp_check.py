@@ -4,7 +4,7 @@ pp_check: language-agnostic diff-routed check runner, zero-work guard,
 review-receipt stamper, and fail-closed O(log N) batch bisector.
 
 Reads .process/harness.json from the current git repository and writes
-exact-SHA receipts under <git-common-dir>/process-pack/.
+exact-SHA receipts under <git-dir>/process-pack/, one set per worktree.
 
 Standard library only.
 
