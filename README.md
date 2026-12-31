@@ -4,7 +4,7 @@ process-pack is a Claude Code plugin for running work across several agents at o
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.7.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.8.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -46,7 +46,7 @@ A skill says "file work through the tracker in your constants." Your constants s
 
 ## What the skills do
 
-There are 19 skills. They are grouped here by the problem they solve.
+There are 20 skills. They are grouped here by the problem they solve.
 
 ### Hand work to delegates without collisions
 
@@ -77,6 +77,8 @@ There are 19 skills. They are grouped here by the problem they solve.
 - **`tuning-playground`**: when a design direction is at the polish stage, turns the prototype's tokens into a small panel of controls a designer adjusts by eye. What they settle on goes back into the tokens and the taste rules.
 - **`desk-research`**: before you commit to a technical or design direction, gathers prior art into a source list, a summary and candidate directions.
 - **`pp-init`**: the setup interview above, plus the step that turns repeated corrections into proposed rules.
+- **`pp-upgrade`**: audits any repo against the L0 to L4 harness maturity ladder, advances it one rung at a time by writing `.process/harness.json`, `.process/principles.md`, and `.process/goals.md`, adds a managed pointer block to `AGENTS.md` (and optional `.githooks/` shims for non-plugin runtimes), and proves each new gate fails closed before the upgrade pull request opens.
+- **Harness check and benchmark tools** ([`tools/pp-check/`](plugins/process-pack/tools/pp-check/), [`tools/abba-bench/`](plugins/process-pack/tools/abba-bench/)): `pp_check.py` routes checks by changed files (`fast_portable` vs `full_native`), fails closed when zero tests run, records exact-SHA check and independent-review receipts under `<git-common-dir>/process-pack/`, and bisects failed commit batches with `pp_check.py bisect`. `abba_bench.py` runs any repo benchmark interleaved (`A-B-B-A`) between base and `HEAD` in detached worktrees and blocks regressions past the configured percentage limit.
 
 ### Start a repo with a real design system
 
@@ -122,8 +124,12 @@ Hooks enforce rules the model cannot skip.
 
 | Hook | Runs on | What it does | How it is registered |
 |---|---|---|---|
-| `wall-guard` | `PreToolUse`, Bash | Blocks a command that uses one config directory's runtime from another's session, such as personal from work. An allowlist covers real exceptions. | by hand in `settings.json` |
-| `stub-guard` | `PreToolUse`, `git commit` | Searches the staged diff for the local-only stub markers your repo declares and blocks the commit with the list of files. | by hand in `settings.json` |
+| `repo-bootstrap` | `SessionStart` | When `.process/harness.json` exists, loads the repo's maturity level, active skills, diff-routed check commands, review policy, protected paths, and short `.process/principles.md` / `.process/goals.md` files into session context, and prints a one-line notice when `pack_version` trails the installed plugin. Silent otherwise. | automatically, by the plugin |
+| `protected-path-guard` | `PreToolUse`, Edit/Write | Blocks edits to paths listed under `protected_paths` in `.process/harness.json` unless the declared override is set. Silent when unconfigured. | automatically, by the plugin |
+| `wall-guard` | `PreToolUse`, Bash | Blocks a command that uses one config directory's runtime from another's session, such as personal from work. An allowlist covers real exceptions. | automatically, by the plugin |
+| `commit-gate` | `PreToolUse`, `git commit` (and `--git-hook`) | Checks staged files against `protected_paths`, path-to-model `invariants`, and `stub-guard` markers before a commit lands. Reusable as `.githooks/pre-commit`. | automatically, by the plugin |
+| `pr-and-push-gate` | `PreToolUse`, `gh pr create`/`ready`, `git push` (and `--git-hook`) | Requires exact-SHA receipts matching `HEAD` before pushing or opening a pull request: diff-routed check with `tests_run >= min_tests` (L1+), independent review on risk triggers (L2+), and ABBA benchmark pass on watched paths (L3+). Reusable as `.githooks/pre-push`. | automatically, by the plugin |
+| `stub-guard` | `PreToolUse`, `git commit` | Searches the staged diff for the local-only stub markers your repo declares and blocks the commit with the list of files. Also called by `commit-gate`. | via `commit-gate` or by hand |
 | `design-onboard-nudge` | `SessionStart` | In a repo with UI files and no DESIGN.md, tells the agent to run `design-onboard` first. Never blocks. | automatically, by the plugin |
 | `design-review-gate` | `PreToolUse`, `gh pr create` | Blocks a pull request that changes UI files until `design-review` has recorded a review of the branch's latest UI commit. Applies only in repos onboarded for design, so client and open-source repos are never blocked. | automatically, by the plugin |
 

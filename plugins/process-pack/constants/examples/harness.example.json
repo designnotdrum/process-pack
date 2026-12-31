@@ -1,0 +1,95 @@
+{
+  "version": "1.0",
+  "pack_version": "1.8.0",
+  "repo_name": "component-monkey-app",
+  "level": 2,
+  "target_level": 3,
+  "enabled": true,
+  "principles_file": ".process/principles.md",
+  "goals_file": ".process/goals.md",
+  "active_skills": [
+    "verification-gates",
+    "lane-planner",
+    "fleet-triage",
+    "root-cause-first"
+  ],
+  "default_base": "origin/main",
+  "checks": {
+    "fast_portable": {
+      "command": "npm test -- --run",
+      "watch_globs": [
+        "packages/core/**",
+        "src/lib/**",
+        "tests/**"
+      ],
+      "budget_seconds": 120,
+      "zero_work": {
+        "enabled": true,
+        "min_tests": 1
+      }
+    },
+    "full_native": {
+      "command": "npm run check:all",
+      "watch_globs": [
+        "apps/**",
+        "native/**",
+        "scripts/**",
+        ".github/**"
+      ],
+      "budget_seconds": 600,
+      "zero_work": {
+        "enabled": true,
+        "min_tests": 1
+      }
+    }
+  },
+  "review_policy": {
+    "independent_reviewer": "designated external reviewer runtime (never the authoring agent)",
+    "require_live_repro": true,
+    "max_rounds": 2,
+    "triggers": [
+      "src/common/auth/**",
+      "scripts/deploy/**",
+      "migrations/**"
+    ]
+  },
+  "protected_paths": [
+    {
+      "path": "generated/**",
+      "reason": "Generated output from codegen; hand edits are overwritten on the next run.",
+      "override": "Regenerate via the codegen command instead of hand-editing."
+    }
+  ],
+  "invariants": [
+    {
+      "name": "sync-state-machine",
+      "watch_globs": [
+        "src/sync/**"
+      ],
+      "model_globs": [
+        "specs/sync/**"
+      ],
+      "reason": "Sync state transitions must update or stamp the corresponding formal spec."
+    }
+  ],
+  "benchmarks": [
+    {
+      "name": "startup-10k-rows",
+      "command": "npm run bench:startup",
+      "watch_globs": [
+        "packages/core/**",
+        "src/store/**"
+      ],
+      "rounds": 2,
+      "max_regression_pct": 10.0
+    }
+  ],
+  "never_wait_checks": [
+    "visual-regression"
+  ],
+  "fleet_triage": {
+    "max_open_prs": 10,
+    "weekly_quota_breaker_pct": 70,
+    "prune_command": "scripts/prune-artifacts.sh"
+  }
+}

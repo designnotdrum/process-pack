@@ -19,6 +19,8 @@ Triage has three outcomes, and they are not equally available. **Fix it** is the
 
 **Bounded-temporary rule.** Every temporary path, flag, stub, or band-aid must state its removal criterion and have a filed follow-up task. Without both, it is not temporary, it is permanent scaffolding wearing a temporary label. The difference between a migration step and scaffolding is exactly this: a migration step names the condition under which it goes away ("remove once X ships," "remove after the last consumer of Y migrates"); scaffolding has no such condition, or only a vague one like "revisit later." File the follow-up in the tracker of record for the active context — read from constants' `tool_mapping` — not whichever tracker CLI happens to be on hand; a follow-up filed in the wrong tracker is invisible to whoever actually owns it and doesn't satisfy this rule.
 
+**Zero-work guard (fail-closed test count).** A passing test exit code is not evidence if zero tests ran. Every verification run that claims tests passed must prove `tests_run > 0` (via `pp-check` or the runner's explicit executed-test count) for the exact commit SHA under test. A misconfigured filter, renamed test target, or skipped suite that exits 0 with 0 executed tests is a failed gate.
+
 ## Adversarial pre-merge review
 
 A change matching this gate's risk criteria does not merge on green checks and an author's own "done" report alone. It also gets an independent adversarial review, commissioned before the merge — not requested after, and not skipped because the diff looks small or the report sounds confident.
@@ -38,6 +40,8 @@ A repo's own constants may name additional risk criteria on top of this base lis
 
 **Briefing the reviewer.** Commission the review per the dispatch-brief skill, framed as refutation, not confirmation: find the missed edge case, the wrong assumption, the security hole, the simpler alternative. A reviewer asked to "check this looks okay" tends to produce a rubber stamp; a reviewer asked to find flaws produces a review.
 
+**Live-repro bar and round cap.** A reviewer blocks merge only on a concrete failing repro, a demonstrated invariant violation, or a named security/data-loss defect, not on stylistic preferences or unverified hypotheticals. Cap automated review loops at 1 to 2 rounds; if a blocking disagreement remains after round 2, escalate directly to a human with both positions and the exact failing evidence instead of burning quota on round 3.
+
 **Triage before merge.** Sort every finding from the review into one of the feedback-triage skill's four buckets — fixed now, delegated, escalated as a real decision, or parked with a stated reason — before the change merges. This is the review-bot-triage universal rule above, extended to a commissioned reviewer instead of an automated one. A finding marked "addressed" with no diff or written rebuttal is untriaged, not done.
 
 **Named exceptions:**
@@ -54,6 +58,7 @@ A repo's own constants may name additional risk criteria on top of this base lis
 - Every consumer of a required-check's name checked for consistency — gate jobs, branch-protection rulesets, anything else that references the check by name. A rename or restructuring that isn't propagated to every consumer is a broken gate wearing a passing badge.
 - **Diff-routed gates verified on a real portable diff.** When splitting fast portable checks from scarce hardware-locked or native checks, dry-run the gate on one real portable PR before opening a wave, confirming portable paths do not accidentally fall through into the full/native bucket.
 - **Batch portable waves and retire superseded drafts immediately.** Avoid opening dozens of 1-to-3-file micro-PRs directly against `main` when every PR pays serial gate overhead; land coarse milestone PRs and close superseded drafts in the same step with links to what covers them.
+- **Fail-closed `O(log N)` bisect on failed batches.** When a multi-commit integration batch fails a gate, run automated binary search (`pp_check.py bisect`) between the last green commit and `HEAD` to isolate the single bad commit instead of debugging the entire batch at once.
 
 ### Flaky-test fix
 - A stated mechanism for the flakiness (see the root-cause-first skill) — not "made it less flaky."
