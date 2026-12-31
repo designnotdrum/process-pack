@@ -6,7 +6,7 @@ Compares a base git ref (A) against HEAD (B) using detached temporary worktrees
 in an interleaved A-B-B-A order (repeated for `rounds` rounds) so background CPU
 jitter cancels out. Fails closed if HEAD's median wall-clock time regresses past
 max_regression_pct, and writes an exact-SHA bench receipt under
-<git-common-dir>/process-pack/bench.json.
+<git-dir>/process-pack/bench.json.
 
 Standard library only.
 

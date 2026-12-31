@@ -82,12 +82,10 @@ def repo_root(cwd):
     return Path(out).resolve() if out else None
 
 
-def git_common_dir(root):
-    out = run_git(root, "rev-parse", "--git-common-dir")
-    if not out:
-        return Path(root) / ".git"
-    p = Path(out)
-    return p if p.is_absolute() else (Path(root) / p).resolve()
+def git_dir(root):
+    """This worktree's own git directory, not the one all worktrees share."""
+    out = run_git(root, "rev-parse", "--absolute-git-dir")
+    return Path(out) if out else Path(root) / ".git"
 
 
 def current_head_sha(root):
@@ -213,7 +211,7 @@ def lane_satisfies(recorded_lane, required_lane):
 
 
 def receipt_path(root, kind):
-    return git_common_dir(root) / "process-pack" / f"{kind}.json"
+    return git_dir(root) / "process-pack" / f"{kind}.json"
 
 
 def read_receipt(root, kind):
@@ -390,6 +388,16 @@ def _dry_run():
     write_receipt(tmp, "check", {"sha": sha, "lane": "fast_portable", "tests_run": 5, "passed": True})
     rec = read_receipt(tmp, "check")
     check("receipt round-trip matches HEAD SHA", rec is not None and rec.get("sha") == sha and rec.get("tests_run") == 5)
+
+    # Two worktrees of one repo keep separate receipts
+    linked = Path(tempfile.mkdtemp(prefix="harness-common-wt-")) / "linked"
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(linked)], cwd=tmp, check=True)
+    write_receipt(linked, "check", {"sha": "other", "passed": False})
+    main_rec, linked_rec = read_receipt(tmp, "check"), read_receipt(linked, "check")
+    check("a linked worktree does not overwrite the main receipt", main_rec is not None and main_rec.get("sha") == sha)
+    check("a linked worktree reads back its own receipt", linked_rec is not None and linked_rec.get("sha") == "other")
+    subprocess.run(["git", "worktree", "remove", str(linked)], cwd=tmp, check=True)
+    check("removing a worktree removes its receipts", not (tmp / ".git" / "worktrees" / "linked").exists())
 
     failed = [n for n, ok in checks if not ok]
     print(f"\n{len(checks) - len(failed)} passed, {len(failed)} failed")

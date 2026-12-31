@@ -4,7 +4,7 @@ pp_check: language-agnostic diff-routed check runner, zero-work guard,
 review-receipt stamper, and fail-closed O(log N) batch bisector.
 
 Reads .process/harness.json from the current git repository and writes
-exact-SHA receipts under <git-common-dir>/process-pack/.
+exact-SHA receipts under <git-dir>/process-pack/, one set per worktree.
 
 Standard library only.
 
@@ -392,7 +392,8 @@ def cmd_bisect(cwd, good_ref, bad_ref="HEAD", lane="auto"):
         print(res.stdout)
         culprit = None
         for line in res.stdout.splitlines():
-            if "is the first bad commit" in line:
+            # Newer git quotes the term: "is the first 'bad' commit"
+            if "is the first bad commit" in line.replace("'", ""):
                 culprit = line.split()[0]
                 break
         if culprit:
