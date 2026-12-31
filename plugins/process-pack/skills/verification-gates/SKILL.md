@@ -52,6 +52,8 @@ A repo's own constants may name additional risk criteria on top of this base lis
 - Measured before-and-after numbers from real runs, not estimates. Link the run IDs.
 - One live end-to-end run through the changed path, not only a dry validation.
 - Every consumer of a required-check's name checked for consistency — gate jobs, branch-protection rulesets, anything else that references the check by name. A rename or restructuring that isn't propagated to every consumer is a broken gate wearing a passing badge.
+- **Diff-routed gates verified on a real portable diff.** When splitting fast portable checks from scarce hardware-locked or native checks, dry-run the gate on one real portable PR before opening a wave, confirming portable paths do not accidentally fall through into the full/native bucket.
+- **Batch portable waves and retire superseded drafts immediately.** Avoid opening dozens of 1-to-3-file micro-PRs directly against `main` when every PR pays serial gate overhead; land coarse milestone PRs and close superseded drafts in the same step with links to what covers them.
 
 ### Flaky-test fix
 - A stated mechanism for the flakiness (see the root-cause-first skill) — not "made it less flaky."

@@ -216,6 +216,18 @@ Write until every rule passes on it and the comparison finds nothing. Where the 
 same: checked as one joined text, it gives other answers. A buffer gets its size from the input: with a fixed size, the first
 long name costs the whole answer.
 
+Three traps that pass small plain tests and break on real data:
+
+- **Never port a borrowed `&T` as `move` inside a loop.** Blood passes values by borrow by default unless marked `move`. Marking
+  a large struct or map `move` forces `.clone()` on every row, turning linear work into `O(N^2)`. Audit every `move` parameter
+  reached from a loop over rows or records.
+- **Test sealed/encrypted paths, not just plain ones.** A handler that calls a raw-bytes reader instead of a decrypting reader
+  passes every plain-store test and returns ciphertext on real encrypted data. Every file-reading path needs one test against a
+  sealed or encrypted fixture.
+- **Check one realistic-scale run (10k+ synthetic rows)** on startup and hot loops before switching, and keep any temporary
+  `// waits:` test deferrals tracked as one explicit count that must reach zero (or be struck by the owner as a corner case)
+  before the milestone PR opens.
+
 Then break it on purpose, one break for every rule that matters, every limit and every fallback:
 
     python3 <this skill>/scripts/break.py breaks.json
