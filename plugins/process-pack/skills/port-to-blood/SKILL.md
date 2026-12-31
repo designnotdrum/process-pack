@@ -52,6 +52,29 @@ Judge every job and every merge by what it breaks:
   has been set aside says what to bring over next.
 - Work that was refused for somebody else's failing test is judged again, not written again.
 
+### Fix causes, not tests
+
+Once most of the code is over, what still fails looks like a long list of small faults. It's usually a short list of big
+ones. Before anyone gets a single test to repair, one agent reads all of the failures, repairs nothing, and writes one line
+for each: what the test expects, and the place in the new code where that gets lost. Sort by that place.
+
+- **A place that several tests share is one job,** for one strong agent that may change it. Handed out test by test, it
+  comes back failed or patched in twenty spots, because nobody was allowed to touch what's really missing.
+- **Look there first:** what the old framework or library did without being asked, and nobody ported because no line of the
+  old code says it. Sending a key to whatever has the focus, telling a screen how large it became, a default color,
+  animations, retries, closing files. Read the old framework's docs before you hunt for these by hand: list what they say
+  it does by itself, cross off what the program doesn't use, and look up who does the rest in the new code. What nobody
+  does is a gap you've found without a failing test. Best done at the start, with the cut.
+- **Tests have to run the same path as the program.** If the tests have a stand-in for the window, the server or the main
+  loop, everything it does by itself is untested in the real one. Move that into one place that both call.
+- **Search for finished functions that nobody calls,** and for tests that were never run because they don't compile. A script
+  finds both.
+- **Then the small jobs,** each with its cause in the brief. After every shared repair run everything that's still open
+  again: many will have turned by themselves.
+
+Stop and sort again when a second try at the same tests fails, or when a third fault looks like one you've already fixed.
+The docs' list won't have everything, so at the end use both programs side by side, and look.
+
 **Done when** every test that came over passes and none is set aside. The switch waits for that.
 
 ## 1. Cut

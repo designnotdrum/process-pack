@@ -4,7 +4,7 @@ process-pack is a Claude Code plugin for running work across several agents at o
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.6.2. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.6.3. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -109,7 +109,7 @@ Penpot and Pencil outputs are planned and not built yet ([#31](https://github.co
 
 - **`port-to-blood`**: moves one part of an old program, or a whole small one, to [Blood](https://github.com/anomalyco/blood).
   - Your agent first writes the rules the old program follows on one page, in plain sentences, and tests each rule on the old program. Corner cases stay off the page. At most five rules on top hold what must never happen, like something sent by mistake. If the rules are all you want, it stops there.
-  - If the old program has tests for what people use it for, your agent brings those over first and then the code until they pass, and writes rules only for what no test covers. Several agents can work on one branch at once: each job counts only the failures it causes itself. No port has been finished this way yet.
+  - If the old program has tests for what people use it for, your agent brings those over first and then the code until they pass, and writes rules only for what no test covers. Several agents can work on one branch at once: each job counts only the failures it causes itself. What still fails near the end is sorted by cause, and a cause that several tests share is fixed once. No port has been finished this way yet.
   - Each bug in the old program gets a line on that page: what the old one does, what the new one does and who would notice. The tests give both programs the same inputs, and any difference they meet that has no line on the page fails them.
   - [`scripts/break.py`](plugins/process-pack/skills/port-to-blood/scripts/break.py) puts one mistake at a time into a copy of the new code and lists the mistakes that no test noticed.
   - [`example/`](plugins/process-pack/skills/port-to-blood/example/) is a small finished port with its page, its tests and the old program. Run `blood test` in that folder to see it pass.
