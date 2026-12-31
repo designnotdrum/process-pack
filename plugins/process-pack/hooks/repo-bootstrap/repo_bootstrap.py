@@ -50,6 +50,16 @@ def _read_short_doc(root, rel_path, label):
 def bootstrap_text(cwd, installed_version=None):
     """Build SessionStart additionalContext string, or None when inactive."""
     root = hc.repo_root(cwd)
+    if root is None:
+        return None
+    harness_path = root / hc.HARNESS_RELATIVE_PATH
+    if not harness_path.exists():
+        if (root / ".process" / "repo.yaml").exists():
+            return (
+                "[process-pack] This repo has `.process/repo.yaml` (L0) but no `.process/harness.json`. "
+                "Run `/pp-upgrade` (or `pp_check.py audit`) to inspect L0-L4 readiness and wire repo hooks."
+            )
+        return None
     harness = hc.load_harness(root)
     if harness is None:
         return None
@@ -157,12 +167,20 @@ def _dry_run():
         checks.append((name, bool(cond)))
         print(f"[{'PASS' if cond else 'FAIL'}] {name}")
 
-    # 1. Silent when no harness.json
+    # 1. Silent when neither harness.json nor repo.yaml exists
     r1 = make_repo({"README.md": "hi\n"})
-    check("silent without harness.json", bootstrap_text(str(r1), installed_version="1.8.0") is None)
+    check("silent without harness.json or repo.yaml", bootstrap_text(str(r1), installed_version="1.8.0") is None)
 
-    # 2. Silent when disabled
-    r2 = make_repo({".process/harness.json": json.dumps({"version": "1.0", "pack_version": "1.8.0", "level": 1, "enabled": False})})
+    # 1b. Nudges when repo.yaml exists without harness.json
+    r1b = make_repo({".process/repo.yaml": "version: '1.0'\n"})
+    nudge = bootstrap_text(str(r1b), installed_version="1.8.0")
+    check("nudges L0 repo with repo.yaml and no harness.json", nudge is not None and "pp-upgrade" in nudge)
+
+    # 2. Silent when disabled (even if repo.yaml also exists)
+    r2 = make_repo({
+        ".process/repo.yaml": "version: '1.0'\n",
+        ".process/harness.json": json.dumps({"version": "1.0", "pack_version": "1.8.0", "level": 1, "enabled": False}),
+    })
     check("silent when enabled=false", bootstrap_text(str(r2), installed_version="1.8.0") is None)
 
     # 3. Active repo injects level, principles, goals, review policy, and drift notice

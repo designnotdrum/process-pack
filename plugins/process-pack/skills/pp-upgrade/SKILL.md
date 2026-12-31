@@ -43,12 +43,12 @@ Different repositories warrant different harness weight. Pick the lowest rung th
 
 ## Step 1: Read-only readiness audit
 
-Before editing any file, mine the repository and produce a 1-screen Readiness Scorecard:
+Before editing any file, run `tools/pp-check/pp_check.py audit` to generate a deterministic 1-screen Readiness Scorecard (works even on an unconfigured repo). Then add any repo-specific context from mining:
 
-1. Check whether `.process/repo.yaml`, `.process/harness.json`, `.process/principles.md`, `.process/goals.md`, `AGENTS.md`, CI workflows, and test/benchmark scripts exist.
+1. Review the scorecard's L0 through L4 table (`present`, `partial`, `missing`), detected stacks, CI workflows, and recent revert/hotfix count.
 2. Measure or inspect the current repeat check command and wall-clock time.
-3. Scan recent reverts or hotfixes in `git log` to see which failure class actually hurts this repo (broken tests passing on 0 runs, slow check loops, silent perf regressions, unreviewed risk paths, state races).
-4. Print a compact table showing current status for L0 through L4 (`present`, `partial`, `missing`) and recommend **one** next rung (or a version-bump sync if only `pack_version` drifted).
+3. Highlight which failure class actually hurts this repo (broken tests passing on 0 runs, slow check loops, silent perf regressions, unreviewed risk paths, state races).
+4. Present the scorecard and recommend **one** next rung (or a version-bump sync if only `pack_version` drifted).
 
 Wait for human confirmation of the target rung unless the user already named it explicitly.
 

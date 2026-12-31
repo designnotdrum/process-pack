@@ -11,6 +11,7 @@ Standard library only.
 Usage:
   python3 pp_check.py [--lane auto|fast_portable|full_native] [--base <ref>]
   python3 pp_check.py status [--base <ref>]
+  python3 pp_check.py audit [--json]
   python3 pp_check.py record-review --reviewer <name> --verdict pass|fail [--rounds N]
   python3 pp_check.py bisect --good <ref> [--bad HEAD] [--lane auto|fast_portable|full_native]
   python3 pp_check.py --dry-run
@@ -135,6 +136,204 @@ def cmd_record_review(cwd, reviewer, verdict, rounds, notes=None):
         payload["notes"] = notes
     path = hc.write_receipt(root, "review", payload)
     print(f"[pp-check] recorded review receipt ({verdict}) for {sha[:8]} by {reviewer} -> {path}")
+    return 0
+
+
+def _detect_repo_signals(root):
+    stacks = []
+    markers = [
+        ("Cargo.toml", "rust"),
+        ("package.json", "node/ts"),
+        ("pyproject.toml", "python"),
+        ("go.mod", "go"),
+        ("Package.swift", "swift"),
+        ("blood.toml", "blood"),
+    ]
+    for fname, label in markers:
+        if (root / fname).exists():
+            stacks.append(label)
+    if not stacks and any(root.glob("**/blood.toml")):
+        stacks.append("blood")
+
+    workflows_dir = root / ".github" / "workflows"
+    workflows = sorted(p.name for p in workflows_dir.glob("*.y*ml")) if workflows_dir.is_dir() else []
+
+    log_out = hc.run_git(root, "log", "-n", "50", "--oneline") or ""
+    reverts = sum(1 for line in log_out.splitlines() if "revert" in line.lower() or "hotfix" in line.lower())
+
+    has_pointer = False
+    for doc_name in ("AGENTS.md", "CLAUDE.md"):
+        doc = root / doc_name
+        if doc.exists():
+            try:
+                if "<!-- process-pack:begin -->" in doc.read_text():
+                    has_pointer = True
+                    break
+            except OSError:
+                pass
+
+    has_githooks = (root / ".githooks" / "pre-commit").exists() or (root / ".githooks" / "pre-push").exists()
+    has_formal_files = any(
+        bool(list(root.glob(pat)))
+        for pat in ("**/*.tla", "**/*.als", "**/*.lean")
+    )
+    return {
+        "stacks": stacks,
+        "ci_workflows": workflows,
+        "recent_reverts_or_hotfixes_in_50": reverts,
+        "has_agents_pointer": has_pointer,
+        "has_githooks": has_githooks,
+        "has_formal_files": has_formal_files,
+    }
+
+
+def _rung_status(items):
+    present = sum(1 for _, ok in items if ok)
+    if present == len(items):
+        return "present"
+    if present == 0:
+        return "missing"
+    return "partial"
+
+
+def build_audit_report(cwd):
+    root = hc.repo_root(cwd)
+    if root is None:
+        return None
+
+    harness_path = root / hc.HARNESS_RELATIVE_PATH
+    harness = None
+    harness_disabled = False
+    if harness_path.exists():
+        try:
+            raw = json.loads(harness_path.read_text())
+            if isinstance(raw, dict):
+                harness = raw
+                harness_disabled = raw.get("enabled") is False
+        except (OSError, ValueError):
+            harness = None
+
+    h = harness or {}
+    signals = _detect_repo_signals(root)
+    installed_ver = hc.installed_pack_version()
+    repo_ver = h.get("pack_version")
+    drift = bool(installed_ver and repo_ver and hc.is_version_behind(repo_ver, installed_ver))
+
+    checks_cfg = h.get("checks") or {}
+    has_any_check = any(isinstance(checks_cfg.get(k), dict) and checks_cfg[k].get("command") for k in ("fast_portable", "full_native"))
+    has_both_lanes = all(isinstance(checks_cfg.get(k), dict) and checks_cfg[k].get("command") for k in ("fast_portable", "full_native"))
+    has_zero_work = any(
+        isinstance(checks_cfg.get(k), dict) and (checks_cfg[k].get("zero_work") or {}).get("enabled", True) and checks_cfg[k].get("command")
+        for k in ("fast_portable", "full_native")
+    )
+    has_budget = any(
+        isinstance(checks_cfg.get(k), dict) and bool(checks_cfg[k].get("budget_seconds"))
+        for k in ("fast_portable", "full_native")
+    )
+
+    review_cfg = h.get("review_policy") or {}
+    fleet_cfg = h.get("fleet_triage") or {}
+    principles_rel = h.get("principles_file", ".process/principles.md")
+    goals_rel = h.get("goals_file", ".process/goals.md")
+
+    rungs = {
+        "L0": [
+            (".process/repo.yaml exists", (root / ".process" / "repo.yaml").exists()),
+        ],
+        "L1": [
+            (".process/harness.json exists", harness is not None),
+            (f"{principles_rel} exists", (root / principles_rel).exists()),
+            (f"{goals_rel} exists", (root / goals_rel).exists()),
+            ("check command + zero-work guard configured", has_any_check and has_zero_work),
+            ("review_policy sets independent reviewer + round cap", bool(review_cfg.get("independent_reviewer")) and bool(review_cfg.get("max_rounds"))),
+            ("managed process-pack pointer in AGENTS.md", signals["has_agents_pointer"]),
+        ],
+        "L2": [
+            ("diff-routed fast_portable + full_native lanes", has_both_lanes),
+            ("repeat check budget_seconds declared", has_budget),
+            ("review_policy.triggers declared for risk paths", bool(review_cfg.get("triggers"))),
+            ("fleet_triage thresholds or prune_command configured", bool(fleet_cfg.get("max_open_prs") or fleet_cfg.get("prune_command"))),
+        ],
+        "L3": [
+            ("ABBA benchmarks declared in harness.json", bool(h.get("benchmarks"))),
+        ],
+        "L4": [
+            ("path-to-model invariants declared in harness.json", bool(h.get("invariants"))),
+        ],
+    }
+
+    summary = {}
+    for rung, items in rungs.items():
+        summary[rung] = {
+            "status": _rung_status(items),
+            "missing": [label for label, ok in items if not ok],
+            "present": [label for label, ok in items if ok],
+        }
+
+    # Recommend one single-rung next step
+    if drift:
+        recommended = f"Sync pack_version ({repo_ver} -> {installed_ver}) and review new hooks"
+    else:
+        recommended = "Maintain current harness (L4 complete)"
+        for rung in ("L0", "L1", "L2", "L3", "L4"):
+            if summary[rung]["status"] != "present":
+                recommended = f"Upgrade to {rung}: {', '.join(summary[rung]['missing'][:3])}"
+                break
+
+    return {
+        "repo": h.get("repo_name") or root.name,
+        "root": str(root),
+        "declared_level": h.get("level") if harness is not None else None,
+        "target_level": h.get("target_level") if harness is not None else None,
+        "disabled": harness_disabled,
+        "pack_version": repo_ver,
+        "installed_pack_version": installed_ver,
+        "version_drift": drift,
+        "signals": signals,
+        "rungs": summary,
+        "recommended_next_step": recommended,
+    }
+
+
+def format_audit_markdown(report):
+    lvl = f"L{report['declared_level']}" if report["declared_level"] is not None else "unconfigured"
+    if report.get("disabled"):
+        lvl += " (disabled)"
+    ver_note = report["pack_version"] or "none"
+    if report["version_drift"]:
+        ver_note += f" (behind installed {report['installed_pack_version']})"
+    stacks = ", ".join(report["signals"]["stacks"]) or "unknown"
+    workflows = ", ".join(report["signals"]["ci_workflows"]) or "none"
+
+    lines = [
+        f"# Process-Pack Readiness Audit: `{report['repo']}`",
+        "",
+        f"- **Current level:** {lvl} | **pack_version:** {ver_note}",
+        f"- **Detected stack(s):** {stacks} | **CI workflows:** {workflows}",
+        f"- **Recent reverts/hotfixes (last 50 commits):** {report['signals']['recent_reverts_or_hotfixes_in_50']}",
+        f"- **Cross-runtime coverage:** AGENTS.md pointer={'yes' if report['signals']['has_agents_pointer'] else 'no'}, .githooks={'yes' if report['signals']['has_githooks'] else 'no'}",
+        "",
+        "| Rung | Status | Missing items |",
+        "|---|---|---|",
+    ]
+    for rung in ("L0", "L1", "L2", "L3", "L4"):
+        r = report["rungs"][rung]
+        missing = "; ".join(r["missing"]) if r["missing"] else "-"
+        lines.append(f"| {rung} | {r['status']} | {missing} |")
+    lines.append("")
+    lines.append(f"**Recommended next step:** {report['recommended_next_step']}")
+    return "\n".join(lines)
+
+
+def cmd_audit(cwd, as_json=False):
+    report = build_audit_report(cwd)
+    if report is None:
+        print("[pp-check] ERROR: not inside a git repository.", file=sys.stderr)
+        return 2
+    if as_json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(format_audit_markdown(report))
     return 0
 
 
@@ -290,6 +489,21 @@ def _dry_run():
     )
     check("bisect isolates planted bad commit", res.returncode == 0 and planted_bad_sha in res.stdout)
 
+    # 5. Audit report works on configured repo and unconfigured repo
+    rep = build_audit_report(str(root))
+    md = format_audit_markdown(rep)
+    check("audit reports L0-L4 scorecard on configured repo", rep is not None and "L1" in rep["rungs"] and "| L2 |" in md)
+
+    empty_repo = Path(tempfile.mkdtemp(prefix="pp-audit-empty-"))
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=empty_repo, check=True)
+    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=empty_repo, check=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=empty_repo, check=True)
+    (empty_repo / "Cargo.toml").write_text("[package]\nname='x'\n")
+    subprocess.run(["git", "add", "-A"], cwd=empty_repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=empty_repo, check=True)
+    rep_empty = build_audit_report(str(empty_repo))
+    check("audit detects stack and recommends L0 on fresh repo", rep_empty is not None and "rust" in rep_empty["signals"]["stacks"] and rep_empty["recommended_next_step"].startswith("Upgrade to L0"))
+
     failed = [n for n, ok in checks if not ok]
     print(f"\n{len(checks) - len(failed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
@@ -306,6 +520,12 @@ def main():
         p.add_argument("--base", default=None)
         ns = p.parse_args(args[1:])
         sys.exit(cmd_status(os.getcwd(), explicit_base=ns.base))
+
+    if args and args[0] == "audit":
+        p = argparse.ArgumentParser(prog="pp_check.py audit")
+        p.add_argument("--json", action="store_true")
+        ns = p.parse_args(args[1:])
+        sys.exit(cmd_audit(os.getcwd(), as_json=ns.json))
 
     if args and args[0] == "record-review":
         p = argparse.ArgumentParser(prog="pp_check.py record-review")
