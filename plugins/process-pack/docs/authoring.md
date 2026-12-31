@@ -37,6 +37,14 @@ file that fails test 3 (i.e., it encodes a generic procedure instead of a
 specific fact) means you've put process where data belongs; move it into
 a skill and leave the constants file holding only the fact.
 
+## Mechanics in code, judgment in skills
+
+Keep skill files short. Code, types, tests, and hooks enforce mechanical
+rules (protected paths, zero-work test counts, stub markers, exact-SHA
+receipts); skills hold only durable judgment that cannot be checked
+deterministically. Whenever a rule can be enforced by a hook or check
+script, move it into code and remove the redundant prose from the skill.
+
 ## Required anatomy
 
 Every skill that encodes a standing rule (a gate, a default behavior, a
@@ -135,3 +143,8 @@ Practical checklist for a skill PR:
 - [ ] The zero-proper-nouns grep (above) is clean.
 - [ ] Every fact the skill references from constants is read from a
       constants file at the correct scope, not hardcoded.
+- [ ] **Blinded A/B replay and ablation cuts.** When editing an existing
+      skill, compare the previous version and the new version side-by-side
+      on the golden fixtures without revealing which is newer. Ship the
+      edit only when it improves or preserves rubric pass rate, and delete
+      rules that show zero lift when ablated so skill text stays short.

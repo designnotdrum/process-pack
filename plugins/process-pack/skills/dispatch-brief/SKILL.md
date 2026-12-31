@@ -47,6 +47,10 @@ After the delegate's final report comes back, check explicitly whether the mid-f
 
 A specific, named exception to any block above is permitted with your explicit in-session statement of the risk you're accepting (for example: skipping the isolation block because you are watching the delegate synchronously, keystroke by keystroke, with no gap in your attention). Silence is not an exception — an omitted block with no stated reason is a brief defect, not a judgment call.
 
+## Empirical verification before escalation
+
+When an orchestrator or coordinator receives a proposal, root-cause theory, or architectural recommendation from a delegate, verify it empirically before escalating it to a human. Check the primary source (code, docs, logs) or run a small falsifying check first. Forwarding an unverified sub-agent recommendation as a decision request shifts the research work back onto the human.
+
 ## Red flags — you are failing this skill
 
 - A brief says "figure it out" with no done-criteria.

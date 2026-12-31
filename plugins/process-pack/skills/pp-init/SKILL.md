@@ -30,7 +30,11 @@ Confirm which file(s) you're generating and where they'll be written:
   `constants/schemas/org.schema.json`)
 - Repo scope → `<repo>/.process/repo.yaml`, or a clearly labeled section
   of that repo's own root instructions file if a whole file is overkill
-  (schema: `constants/schemas/repo.schema.json`)
+  (schema: `constants/schemas/repo.schema.json`). To activate automatic
+  session hooks, diff-routed checks, and the L0-L4 maturity ladder in an
+  onboarded repo, follow up with the `pp-upgrade` skill, which writes
+  `<repo>/.process/harness.json`, `.process/principles.md`, and
+  `.process/goals.md`.
 
 If a file already exists at that path, read it first and treat the
 interview as an update pass: confirm what's still true, ask only about

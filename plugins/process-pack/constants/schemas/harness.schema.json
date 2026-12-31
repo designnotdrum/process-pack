@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-pack/schemas/harness.schema.json",
+  "title": "harness",
+  "description": "Machine-readable per-repo harness configuration read by process-pack hooks, git hooks, and CLI tools. Lives at <repo>/.process/harness.json. JSON only (no YAML dependency in hooks) and never contains secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "pack_version", "level"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Schema version, e.g. \"1.0\"."
+    },
+    "pack_version": {
+      "type": "string",
+      "description": "The process-pack version this repo was last onboarded or upgraded against, e.g. \"1.8.0\"."
+    },
+    "repo_name": {
+      "type": "string",
+      "description": "Short label for this repository."
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "Current repo harness maturity level (0=onboarded, 1=judgment+fail-closed basics, 2=diff-routed fast loop, 3=empirical/ABBA perf+fault injection, 4=formal proofs+deterministic simulation)."
+    },
+    "target_level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "Intended maturity level for this repository."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Set to false to disable process-pack harness hooks for this repo without deleting the file."
+    },
+    "principles_file": {
+      "type": "string",
+      "default": ".process/principles.md",
+      "description": "Repo-relative path to short durable design principles (tradeoffs, defaults, hard invariants)."
+    },
+    "goals_file": {
+      "type": "string",
+      "default": ".process/goals.md",
+      "description": "Repo-relative path to subsystem priority order, check budgets, and verification bars."
+    },
+    "active_skills": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Process-pack skill names agents should apply by default in this repo."
+    },
+    "default_base": {
+      "type": "string",
+      "default": "origin/main",
+      "description": "Default git ref used when computing branch diffs for gate routing."
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Diff-routed verification lanes enforced before push or PR creation.",
+      "properties": {
+        "fast_portable": { "$ref": "#/$defs/check_lane" },
+        "full_native": { "$ref": "#/$defs/check_lane" }
+      }
+    },
+    "review_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Independent review rules enforced at L1/L2+.",
+      "properties": {
+        "independent_reviewer": {
+          "type": "string",
+          "description": "Designated independent agent or tool, never the authoring agent."
+        },
+        "require_live_repro": {
+          "type": "boolean",
+          "default": true,
+          "description": "Blocking review comments must provide a failing repro or concrete invariant violation."
+        },
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 2,
+          "description": "Maximum review rounds before escalating to a human."
+        },
+        "triggers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Repo-relative path globs that require an independent review receipt before PR creation or push."
+        }
+      }
+    },
+    "protected_paths": {
+      "type": "array",
+      "description": "Globs blocked on edit and commit unless the declared override is used.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason"],
+        "properties": {
+          "path": { "type": "string" },
+          "reason": { "type": "string" },
+          "override": { "type": "string" },
+          "override_env": { "type": "string" }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "description": "Path-to-model rules: editing a watched path requires updating or stamping a corresponding model/spec file in the same commit.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "watch_globs", "model_globs"],
+        "properties": {
+          "name": { "type": "string" },
+          "watch_globs": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "model_globs": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "benchmarks": {
+      "type": "array",
+      "description": "Interleaved ABBA benchmark gates enforced at L3+.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "command", "watch_globs"],
+        "properties": {
+          "name": { "type": "string" },
+          "command": { "type": "string" },
+          "watch_globs": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "rounds": { "type": "integer", "minimum": 1, "default": 2 },
+          "max_regression_pct": { "type": "number", "minimum": 0, "default": 10.0 },
+          "max_rss_regression_pct": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "never_wait_checks": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "CI check names known to be quota-dead or unwaitable."
+    },
+    "fleet_triage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_open_prs": { "type": "integer", "minimum": 1, "default": 10 },
+        "weekly_quota_breaker_pct": { "type": "integer", "minimum": 1, "maximum": 100, "default": 70 },
+        "prune_command": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "check_lane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Shell command that runs this lane's checks and tests."
+        },
+        "watch_globs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Repo-relative path globs routed to this lane."
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Target wall-clock ceiling for repeat runs of this lane."
+        },
+        "zero_work": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Fail-closed check ensuring the lane executed at least min_tests tests.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "min_tests": { "type": "integer", "minimum": 1, "default": 1 },
+            "regex": {
+              "type": "string",
+              "description": "Optional custom regex whose first capturing group yields an integer test count (summed across matches)."
+            },
+            "junit_path": {
+              "type": "string",
+              "description": "Optional repo-relative path to a JUnit XML report to count executed testcases."
+            }
+          }
+        }
+      }
+    }
+  }
+}
