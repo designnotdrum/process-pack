@@ -21,7 +21,7 @@ Use this skill whenever any of the following holds:
 
 Different repositories warrant different harness weight. Pick the lowest rung that covers the repo's real failure modes:
 
-- **L0 (Onboarded):** `.process/repo.yaml` exists (via `pp-init`) with gotchas, protected paths, stub patterns, and never-wait checks.
+- **L0 (Onboarded):** `.process/repo.yaml` exists (via `pp-init`) with gotchas, protected paths, stub patterns, and never-wait checks. `active_skills` in `.process/harness.json` names the skills this repo wants, and `tools/pp-skills/pp_skills.py check` passes, so every harness lists them on a fresh clone.
 - **L1 (Judgment + Fail-Closed Basics):**
   - `.process/harness.json` exists with `level: 1`, validated against `constants/schemas/harness.schema.json`.
   - `.process/principles.md` (durable tradeoffs, defaults, hard invariants, <= 60 lines) and `.process/goals.md` (subsystem priorities, check budgets, verification bars, <= 60 lines) exist and are read fresh by `repo-bootstrap`.
@@ -58,7 +58,9 @@ Execute only what belongs to the chosen rung:
 
 1. **Write or update `.process/harness.json`** validated against `constants/schemas/harness.schema.json`. Set `pack_version` to the installed `process-pack` version and `level` to the newly achieved rung.
 2. **Draft `.process/principles.md` and `.process/goals.md`** (L1+) by mining existing architecture docs, ADRs, and READMEs first. Keep each file under 60 lines so `repo-bootstrap` can inline them fresh without bloating context. Present both drafts for the owner to sharpen.
-3. **Wire cross-runtime pickup** so agents outside plugin-aware harnesses operate under the exact same rules:
+3. **Wire cross-runtime pickup** (from L0 on) so every agent harness works under the same rules:
+   - Run `tools/pp-skills/pp_skills.py sync` after each change of `active_skills` or `pack_version`, and commit what it writes. It copies the active skills to `.agents/skills`. Those copies are the pack's: change a skill in the pack, not there. When it stops, it names the files in the way. Ask the owner which one stays.
+   - For the harness that loads the pack as a plugin, declare the plugin in the repo's own settings (project scope), so a clone offers it. Never copy the skills into that harness's own skill folder too: it would list each one twice.
    - Maintain one short managed pointer block in the repo's root agent instructions file (`AGENTS.md` or equivalent):
      ```markdown
      <!-- process-pack:begin -->
