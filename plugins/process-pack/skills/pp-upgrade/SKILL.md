@@ -21,11 +21,13 @@ Use this skill whenever any of the following holds:
 
 Different repositories warrant different harness weight. Pick the lowest rung that covers the repo's real failure modes:
 
-- **L0 (Onboarded):** `.process/repo.yaml` exists (via `pp-init`) with gotchas, protected paths, stub patterns, and never-wait checks.
+- **L0 (Onboarded):** `.process/repo.yaml` exists (via `pp-init`) with gotchas, protected paths, stub patterns, and never-wait checks. `active_skills` in `.process/harness.json` names the skills this repo wants, and `tools/pp-skills/pp_skills.py check` passes, so every harness lists them on a fresh clone.
 - **L1 (Judgment + Fail-Closed Basics):**
   - `.process/harness.json` exists with `level: 1`, validated against `constants/schemas/harness.schema.json`.
   - `.process/principles.md` (durable tradeoffs, defaults, hard invariants, <= 60 lines) and `.process/goals.md` (subsystem priorities, check budgets, verification bars, <= 60 lines) exist and are read fresh by `repo-bootstrap`.
   - Test command is wrapped via `tools/pp-check/pp_check.py` with the **zero-work guard** enabled (`tests_run >= min_tests`, exact-SHA check receipt).
+  - `brief_check: true` refuses a delegate whose brief lacks a required block. Offer it to a repo that hands out work, at any level. Run `pp_skills.py sync` after setting it, and tell the owner which harnesses ask to trust the new hook.
+  - `gate_on` is chosen with the owner. `every_push`, the default, asks for the receipt at each push and pull request. `ready` lets drafts and pushes to them through and asks when a pull request is marked ready or created ready, which fits a repo that pushes failing tests first.
   - `review_policy` sets an independent reviewer, `require_live_repro: true`, and `max_rounds: 2`.
   - Mechanical rules previously living as prose in agent instruction files are moved into `protected_paths`, lints, or hooks.
 - **L2 (Fast Loop + Multi-Agent Throughput):**
@@ -58,15 +60,11 @@ Execute only what belongs to the chosen rung:
 
 1. **Write or update `.process/harness.json`** validated against `constants/schemas/harness.schema.json`. Set `pack_version` to the installed `process-pack` version and `level` to the newly achieved rung.
 2. **Draft `.process/principles.md` and `.process/goals.md`** (L1+) by mining existing architecture docs, ADRs, and READMEs first. Keep each file under 60 lines so `repo-bootstrap` can inline them fresh without bloating context. Present both drafts for the owner to sharpen.
-3. **Wire cross-runtime pickup** so agents outside plugin-aware harnesses operate under the exact same rules:
-   - Maintain one short managed pointer block in the repo's root agent instructions file (`AGENTS.md` or equivalent):
-     ```markdown
-     <!-- process-pack:begin -->
-     This repository uses the process-pack harness (`.process/harness.json`).
-     Read `.process/principles.md` and `.process/goals.md` before making design decisions.
-     Run checks through `pp-check` so exact-SHA receipts and zero-work guards stay valid before push or PR creation.
-     <!-- process-pack:end -->
-     ```
+3. **Wire cross-runtime pickup** (from L0 on) so every agent harness works under the same rules:
+   - Run `tools/pp-skills/pp_skills.py sync` after each change of `active_skills` or `pack_version`, and commit what it writes. It copies the active skills to `.agents/skills`. Those copies are the pack's: change a skill in the pack, not there. When it stops, it names the files in the way. Ask the owner which one stays.
+   - For the harness that loads the pack as a plugin, declare the plugin in the repo's own settings (project scope), so a clone offers it. Never copy the skills into that harness's own skill folder too: it would list each one twice.
+   - The same command writes the block between `<!-- process-pack:begin -->` and `<!-- process-pack:end -->` in `AGENTS.md`: when to use each active skill, and the pointers that fit this repo's level. Don't edit the block by hand. The moments come from `skills/when-to-use.json` in the pack, and the session-start message is made from the same file.
+   - Check that each harness the team uses reads `AGENTS.md`. One that looks for another file name needs that set in its project settings.
    - Offer to install optional repo-local git hooks (`.githooks/pre-commit` calling `commit_gate.py --git-hook`, `.githooks/pre-push` calling `pr_and_push_gate.py --git-hook`) when non-plugin agent runtimes or terminal commits need identical mechanical enforcement.
 4. **Add L2/L3/L4 mechanics** as applicable: diff-routed globs, `abba-bench` entries, or `invariants` mappings.
 
@@ -76,6 +74,8 @@ Before opening the upgrade PR or bumping `level`, run one live check for every g
 
 - Run `pp_check.py --lane auto` on the branch and confirm `tests_run > 0` and a valid exact-SHA check receipt is written.
 - Confirm the zero-work parser actually reads the repo's test output (and set `zero_work.regex` or `zero_work.junit_path` if the runner uses a custom format).
+- For `brief_check`, start one delegate with a one-line brief and confirm the refusal, then one with a complete brief.
+- For `gate_on: "ready"`, confirm that a push to a draft passes and that marking it ready without a receipt is blocked.
 - For any new `protected_paths` or `invariants` rule, dry-run or test one blocked case to confirm the glob matches as intended.
 - For any new `benchmarks` entry (L3), run `abba_bench.py --all` once and record the baseline median wall-clock time.
 - For L2 diff-routing changes, dry-run one portable diff and one native diff to confirm portable paths do not accidentally fall through to `full_native`.

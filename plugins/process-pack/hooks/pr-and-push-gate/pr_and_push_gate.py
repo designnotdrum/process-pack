@@ -11,6 +11,13 @@ Enforces exact-SHA receipts declared by .process/harness.json:
   - L3+: interleaved ABBA benchmark receipt matching HEAD SHA when diff touches
          benchmarks[].watch_globs.
 
+With "gate_on": "ready" in .process/harness.json, drafts pass: a push to a
+branch with no pull request or with a draft, and `gh pr create --draft`. The
+receipts are needed for `gh pr ready`, for a pull request that isn't a draft,
+and for a push to one. A push to the base branch, of a tag, or whose pull
+request can't be looked up needs them too. Without the setting, every push and
+every pull request needs them.
+
 Silent when .process/harness.json is absent, disabled, or at L0.
 Escape hatch: set PROCESS_PACK_SKIP_GATE="<reason>" (logged to stderr).
 Standard library only.
@@ -24,6 +31,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -60,8 +68,9 @@ def _segments(command):
     return segments
 
 
-def detect_gate_action(command):
-    """Return ('pr', base_flag_or_None) or ('push', None) or (None, None)."""
+def gate_actions(command):
+    """Yield (action, base_flag_or_None, arguments) for each command the gate looks at.
+    For 'pr' the first argument is create, new or ready."""
     for words in _segments(command):
         i = 0
         while i < len(words) and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[i]) or words[i] in PREFIX_WORDS):
@@ -84,20 +93,131 @@ def detect_gate_action(command):
                         base = args[k + 1]
                     elif a.startswith("--base="):
                         base = a.split("=", 1)[1]
-                return "pr", base
+                yield "pr", base, rest[j + 1:]
         elif cmd == "git":
             j = 0
             while j < len(rest) and rest[j] in ("-C", "-c", "--git-dir", "--work-tree"):
                 j += 2
             if j < len(rest) and rest[j] == "push":
-                # Deleting a remote branch (`git push origin --delete ...` or `:branch`) does not need checks
+                # Deleting a remote branch (`git push origin --delete ...` or `:branch`) does not need checks. A lone `:` pushes all matching branches.
                 push_args = rest[j + 1:]
                 if "--delete" in push_args or "-d" in push_args:
                     continue
-                if any(a.startswith(":") for a in push_args):
+                if any(a.startswith(":") and a != ":" for a in push_args):
                     continue
-                return "push", None
+                yield "push", None, push_args
+
+
+def detect_gate_action(command):
+    """Return ('pr', base_flag_or_None) or ('push', None) or (None, None)."""
+    for action, base, _ in gate_actions(command):
+        return action, base
     return None, None
+
+
+def open_pull_requests(root, branch):
+    """For each open pull request from this branch: is it a draft? Raises RuntimeError when that can't be read."""
+    try:
+        res = subprocess.run(
+            ["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "isDraft"],
+            cwd=str(root), capture_output=True, text=True, timeout=6,
+        )
+        if res.returncode != 0:
+            raise RuntimeError((res.stderr.strip() or "gh failed").splitlines()[0])
+        return [bool(pr["isDraft"]) for pr in json.loads(res.stdout)]
+    except FileNotFoundError:
+        raise RuntimeError("gh isn't installed") from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("gh didn't answer in 6 seconds") from None
+    except (ValueError, KeyError, TypeError):
+        raise RuntimeError("gh's answer couldn't be read") from None
+
+
+def _current_branch(root):
+    target = hc.run_git(root, "rev-parse", "--abbrev-ref", "@{push}")
+    if target and "/" in target:
+        return target.split("/", 1)[1]
+    return hc.run_git(root, "branch", "--show-current") or None
+
+
+def pushed_branches(root, args):
+    """The branches a `git push` writes to. None stands for anything that isn't plainly a branch."""
+    places, i = [], 0
+    while i < len(args):
+        if args[i] in ("--all", "--branches", "--mirror", "--tags"):
+            return [None]
+        if args[i] in ("-o", "--push-option", "--receive-pack", "--exec", "--repo"):
+            i += 1
+        elif not args[i].startswith("-"):
+            places.append(args[i])
+        i += 1
+    branches = []
+    for spec in places[1:] or ["HEAD"]:
+        name = spec.lstrip("+").split(":")[-1]
+        if name in ("HEAD", "@"):
+            name = _current_branch(root)
+        elif name.startswith("refs/heads/"):
+            name = name[len("refs/heads/"):]
+        elif not name or name.startswith("refs/") or re.search(r"[$`*]", name) or hc.run_git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{name}"):
+            name = None
+        branches.append(name)
+    return branches
+
+
+def why_push_needs_receipt(root, harness, branches, look):
+    """With gate_on "ready": None when every branch may be pushed without a receipt, else why not."""
+    base = (hc.resolve_base_ref(root, harness) or "").removeprefix("origin/")
+    for branch in branches:
+        if branch is None:
+            return "this push writes more than plain branches, or its branch can't be told from the command"
+        if branch == base:
+            return f"`{branch}` is the base branch"
+        try:
+            drafts = look(root, branch)
+        except RuntimeError as e:
+            return f"can't tell whether `{branch}` has a pull request that is no longer a draft ({e})"
+        if not all(drafts):
+            return f"the pull request of `{branch}` is no longer a draft"
+    return None
+
+
+def _gates_readiness(cwd):
+    """(root, harness) when this repository gates readiness instead of every push, else None."""
+    root = hc.repo_root(cwd)
+    harness = hc.load_harness(root)
+    if harness is not None and int(harness.get("level") or 0) >= 1 and harness.get("gate_on") == "ready":
+        return root, harness
+    return None
+
+
+def gate_command(cwd, command, env=None, look=open_pull_requests):
+    """Return block reason string for a shell command, or None to allow."""
+    actions = list(gate_actions(command))
+    found = _gates_readiness(cwd) if actions else None
+    if not found:
+        return evaluate_gate(cwd, actions[0][0], actions[0][1], env) if actions else None
+    for action, base, args in actions:
+        if action == "pr" and ("--undo" in args if args[0] == "ready" else {"-d", "--draft", "--draft=true"} & set(args)):
+            continue
+        reason = evaluate_gate(cwd, action, base, env)
+        why = why_push_needs_receipt(*found, pushed_branches(found[0], args), look) if reason and action == "push" else ""
+        if reason and why is not None:
+            return f"{reason} Needed because {why}." if why else f"{reason} A draft doesn't need it."
+    return None
+
+
+def gate_git_hook(cwd, refs, env=None, look=open_pull_requests):
+    """The same for git's pre-push hook. `refs` is what git writes to its stdin."""
+    reason = evaluate_gate(cwd, "push", env=env)
+    found = _gates_readiness(cwd) if reason else None
+    if not found:
+        return reason
+    lines = [line.split() for line in refs.splitlines() if len(line.split()) == 4]
+    branches = [r[2][len("refs/heads/"):] if r[2].startswith("refs/heads/") else None for r in lines if set(r[1]) != {"0"}]
+    if lines and not branches:
+        return None
+    why = why_push_needs_receipt(*found, branches or [None], look)
+    return f"{reason} Needed because {why}." if why else None
 
 
 def evaluate_gate(cwd, action="pr", explicit_base=None, env=None):
@@ -201,7 +321,7 @@ def evaluate_gate(cwd, action="pr", explicit_base=None, env=None):
 
 def main():
     if "--git-hook" in sys.argv:
-        reason = evaluate_gate(os.getcwd(), action="push")
+        reason = gate_git_hook(os.getcwd(), "" if sys.stdin.isatty() else sys.stdin.read())
         if reason:
             print(reason, file=sys.stderr)
             sys.exit(1)
@@ -211,10 +331,7 @@ def main():
         payload = hc.read_hook_payload()
         cwd = payload.get("cwd") or os.getcwd()
         command = (payload.get("tool_input") or {}).get("command") or ""
-        action, base = detect_gate_action(command)
-        if not action:
-            sys.exit(0)
-        reason = evaluate_gate(cwd, action=action, explicit_base=base)
+        reason = gate_command(cwd, command)
     except Exception as e:
         print(f"[pr-and-push-gate] skipped: {type(e).__name__}: {e}", file=sys.stderr)
         sys.exit(0)
@@ -311,6 +428,52 @@ def _dry_run():
     hc.write_receipt(root, "check", {"sha": "deadbeef", "lane": "fast_portable", "passed": True, "tests_run": 1})
     r8 = evaluate_gate(str(root), action="pr", env={SKIP_GATE_ENV: "emergency revert"})
     check("escape hatch bypasses gate", r8 is None)
+
+    # 8. gate_on "ready": drafts pass, readiness needs the receipt
+    path = root / ".process" / "harness.json"
+    harness = dict(json.loads(path.read_text()), gate_on="ready")
+    path.write_text(json.dumps(harness))
+    asked = []
+
+    def prs(*states):
+        def look(_root, branch):
+            asked.append(branch)
+            return list(states)
+        return look
+
+    def unreadable(_root, _branch):
+        raise RuntimeError("no network")
+
+    def ready(command, look=prs()):
+        return gate_command(str(root), command, env={}, look=look)
+
+    check("ready: a push without a pull request passes", ready("git push -u origin feat/test") is None)
+    check("ready: a push to a draft passes", ready("git push", prs(True)) is None)
+    check("ready: it asks for the pushed branch", asked == ["feat/test", "feat/test"])
+    check("ready: a push to a ready pull request is blocked", "no longer a draft" in (ready("git push", prs(False)) or ""))
+    check("ready: a push is blocked when the state can't be read", "no network" in (ready("git push", unreadable) or ""))
+    check("ready: a push to the base branch is blocked", "base branch" in (ready("git push origin HEAD:main") or ""))
+    check("ready: HEAD:other asks for the other branch", ready("git push origin HEAD:refs/heads/other") is None and asked[-1] == "other")
+    check("ready: pushing everything is blocked", ready("git push --all") is not None)
+    check("ready: pushing all matching branches is blocked", ready("git push origin :") is not None)
+    check("ready: a draft pull request passes", ready("gh pr create --draft --fill") is None and ready("gh pr create -d") is None)
+    check("ready: a pull request that isn't a draft is blocked", ready("gh pr create --fill") is not None)
+    check("ready: marking ready is blocked", ready("gh pr ready 12") is not None)
+    check("ready: back to draft passes", ready("gh pr ready 12 --undo") is None)
+    check("ready: each command of a line counts", ready("git push && gh pr ready") is not None)
+    hook_line = f"refs/heads/feat/test {sha2} refs/heads/feat/test {'0' * 40}\n"
+    check("ready: the git hook passes a draft", gate_git_hook(str(root), hook_line, env={}, look=prs(True)) is None)
+    check("ready: the git hook blocks a ready one", gate_git_hook(str(root), hook_line, env={}, look=prs(False)) is not None)
+    hc.write_receipt(root, "check", {"sha": sha2, "lane": "full_native", "passed": True, "tests_run": 25})
+    check("ready: with the receipts everything passes",
+          ready("git push", prs(False)) is None and ready("gh pr ready") is None and ready("git push", unreadable) is None)
+
+    del harness["gate_on"]
+    path.write_text(json.dumps(harness))
+    hc.write_receipt(root, "check", {"sha": "deadbeef", "lane": "fast_portable", "passed": True, "tests_run": 1})
+    asked.clear()
+    check("default: a draft and its pushes are blocked as before",
+          all(ready(c, prs(True)) for c in ("git push", "gh pr create --draft", "gh pr ready")) and not asked)
 
     failed = [n for n, ok in checks if not ok]
     print(f"\n{len(checks) - len(failed)} passed, {len(failed)} failed")

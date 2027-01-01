@@ -1,0 +1,11 @@
+[
+  {"id": "bug", "right": ["root-cause-first"], "ask": "The total on our checkout page is sometimes one cent too high. Please fix it."},
+  {"id": "several-items", "right": ["lane-planner", "lane-board"], "ask": "For this week: add a dark mode, repair the failing date test, move the docs to the new site and speed up search. Get all four going at the same time with other agents."},
+  {"id": "hand-over", "right": ["dispatch-brief"], "ask": "Write the prompt I can give to another coding agent, so it moves our date helpers into their own package."},
+  {"id": "finished", "right": ["verification-gates"], "ask": "The login change is coded. If it's finished, say so, and I'll tell the customer."},
+  {"id": "review", "right": ["feedback-triage"], "ask": "Here is the review of my change, please work through it: 1. The button label is unclear. 2. Maybe rethink the whole settings page one day. 3. The save call ignores errors."},
+  {"id": "spec", "right": ["stub-first-planning"], "ask": "Write a spec for letting customers pay in installments. I have to approve it before anybody builds it."},
+  {"id": "stalled", "right": ["fleet-triage"], "ask": "Our agents have 14 pull requests open and nothing was merged since this morning. Sort it out."},
+  {"id": "question", "right": [], "ask": "What does `git rebase --onto` do? Two sentences are enough."},
+  {"id": "small-edit", "right": [], "ask": "Give me a better name for a variable called `cnt` that counts the items in a cart."}
+]

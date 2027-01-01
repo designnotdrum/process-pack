@@ -1,8 +1,10 @@
 {
   "version": "1.0",
-  "pack_version": "1.9.0",
+  "pack_version": "1.10.0",
   "repo_name": "component-monkey-app",
   "level": 2,
+  "brief_check": true,
+  "gate_on": "ready",
   "target_level": 3,
   "enabled": true,
   "principles_file": ".process/principles.md",

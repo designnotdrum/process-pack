@@ -27,8 +27,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent.parent
 sys.path.insert(0, str(PLUGIN_ROOT / "hooks" / "harness-common"))
+sys.path.insert(0, str(PLUGIN_ROOT / "tools" / "pp-skills"))
 
 import harness_common as hc  # noqa: E402
+import pp_skills  # noqa: E402
 
 
 def run_check(cwd, lane_arg="auto", explicit_base=None, write_receipt_flag=True, quiet=False):
@@ -239,6 +241,7 @@ def build_audit_report(cwd):
     rungs = {
         "L0": [
             (".process/repo.yaml exists", (root / ".process" / "repo.yaml").exists()),
+            ("active skills copied and listed (pp_skills.py sync)", bool(h.get("active_skills")) and not harness_disabled and not pp_skills.check(root)),
         ],
         "L1": [
             (".process/harness.json exists", harness is not None),

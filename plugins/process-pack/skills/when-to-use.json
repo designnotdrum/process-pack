@@ -1,0 +1,23 @@
+{
+  "design-onboard": "first UI work in a repository without DESIGN.md",
+  "design-review": "about to open a pull request that changes the UI",
+  "desk-research": "choosing between tools or approaches",
+  "dispatch-brief": "about to hand work to another agent, or its work came back wrong",
+  "escalation-policy": "a decision reaches beyond this task or can't be undone",
+  "feedback-triage": "review comments to act on or to write",
+  "fix-what-you-find": "you notice another defect while working",
+  "fleet-triage": "parallel agents stall, or open pull requests pile up",
+  "lane-board": "several pieces of work run at once",
+  "lane-planner": "more than one item of work",
+  "notification-triage": "another agent reports back or has gone quiet",
+  "port-to-blood": "rebuilding existing software in Blood",
+  "pp-init": "a person or a repository is new to process-pack",
+  "pp-upgrade": "the process-pack setup of this repository should change",
+  "resource-wall-preflight": "about to use another account or something that costs money",
+  "root-cause-first": "something is broken, slow or unexpected",
+  "slice-workers": "the same kind of change over many separate files",
+  "stub-first-planning": "about to write a spec or plan that a person approves",
+  "taste-rules": "writing a brief or answering a review",
+  "tuning-playground": "a settled design needs its last polish by eye",
+  "verification-gates": "about to say that something is done"
+}

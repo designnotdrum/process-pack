@@ -90,6 +90,14 @@ verbatim, but they still state a default path, the condition that departs
 from it, and what a human can override — the anatomy is the same shape at
 a coarser grain.
 
+## When to use it, in one line
+
+Every skill has one line in `skills/when-to-use.json`: the moment a person
+is in, in everyday words, at most 80 characters. "More than one item of
+work" is a moment. "Lane planning" is not. Every session in a repository
+with that skill carries the line, so keep it short.
+`tools/pp-skills/self_test.py` fails when a skill has no line.
+
 ## Zero proper nouns
 
 Normative skill and doc text contains zero proper nouns: no person names

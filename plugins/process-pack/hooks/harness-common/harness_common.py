@@ -19,6 +19,8 @@ from pathlib import Path
 
 HARNESS_RELATIVE_PATH = ".process/harness.json"
 PLUGIN_JSON_PATH = Path(__file__).resolve().parent.parent.parent / ".claude-plugin" / "plugin.json"
+# The one source of when to use each skill. AGENTS.md and the session-start message are made from it.
+MOMENTS_PATH = PLUGIN_JSON_PATH.parent.parent / "skills" / "when-to-use.json"
 
 _REGEX_CACHE = {}
 
@@ -98,6 +100,17 @@ def installed_pack_version():
         return str(data.get("version") or "").strip() or None
     except (OSError, ValueError):
         return None
+
+
+def load_moments():
+    return json.loads(MOMENTS_PATH.read_text())
+
+
+def skill_lines(names):
+    """The list of when to use each skill, one line each, under one heading line."""
+    moments = load_moments()
+    lines = ["Load the skill before you act when its moment comes:"]
+    return lines + [f"- {moments[n]}: `{n}`" if n in moments else f"- `{n}`" for n in names]
 
 
 def parse_semver(version_str):
