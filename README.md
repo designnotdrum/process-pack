@@ -4,7 +4,7 @@ process-pack is a Claude Code plugin for running work across several agents at o
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.8.1. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 31 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.9.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 32 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 and F32 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
 
 ## Install
 
@@ -46,13 +46,15 @@ A skill says "file work through the tracker in your constants." Your constants s
 
 ## What the skills do
 
-There are 20 skills. They are grouped here by the problem they solve.
+There are 21 skills. They are grouped here by the problem they solve.
 
 ### Hand work to delegates without collisions
 
 - **`lane-planner`**: before more than one delegate works in a repo, builds the table of who owns which files, which phase each lane is in, and the merge order.
 - **`dispatch-brief`**: writes the brief for any delegate. It covers isolation, checking before acting, what never to wait on, merge policy, what to do instead of stalling, the report format and what is out of scope.
 - **`stub-first-planning`**: before a long spec or plan goes to a person for approval, writes a short version with five problems and five solutions. The person approves that, then the full version is written and reviewed.
+- **`slice-workers`**: cuts a large, repetitive change into small slices that don't share files. A worker does each one, on this machine or on a rented one, and it counts only when the repository's check passed there. One owner joins the slices that passed into one pull request.
+- **Slice runner** ([`tools/slice-workers/`](plugins/process-pack/tools/slice-workers/)): runs those slices with a limit on how many at once and on dollars a month. It sends only the files you allow, replaces your private words on the way out and puts them back on return, and keeps your keys on this machine. Rented machines are deleted after success, failure or Ctrl-C. It supports [boat.dev](https://boat.dev) and has not run on a real rented machine yet.
 - **`resource-wall-preflight`**: before any command that touches an external account or billing, confirms which wallet, org and identity it will use. It stops at the wall instead of finding a way around it.
 
 ### Know the real state of every lane
@@ -140,7 +142,8 @@ Enforcement works in Claude Code only, on a laptop or in Cyrus. The skills, scri
 ## Requirements
 
 - **Claude Code**, or any harness that loads Claude Code plugins and skills.
-- **Python 3** for the hooks, and for the break script and the example of `port-to-blood`.
+- **Python 3** for the hooks and the slice runner, and for the break script and the example of `port-to-blood`.
+- **A boat.dev account** only if the slice runner should rent machines.
 - **Blood** for `port-to-blood`, on macOS or Linux. The skill was tried with versions 0.0.24 and 0.0.25 and tells your agent how to install Blood.
 - **impeccable 4.3 or later** for `design-onboard`. It stops and tells you how to update when it finds an older version.
 - **Node 22 and git** for Klaus. The Figma output needs a Figma seat that can run plugins in Design files ([`adapters/figma/README.md`](plugins/process-pack/tools/klaus/adapters/figma/README.md)). The Storybook output needs a Vercel project.

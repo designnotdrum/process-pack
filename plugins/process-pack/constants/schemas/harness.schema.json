@@ -13,7 +13,7 @@
     },
     "pack_version": {
       "type": "string",
-      "description": "The process-pack version this repo was last onboarded or upgraded against, e.g. \"1.8.0\"."
+      "description": "The process-pack version this repo was last onboarded or upgraded against, e.g. \"1.9.0\"."
     },
     "repo_name": {
       "type": "string",
@@ -156,6 +156,115 @@
       "type": "array",
       "items": { "type": "string" },
       "description": "CI check names known to be quota-dead or unwaitable."
+    },
+    "slice_workers": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How tools/slice-workers spreads small slices of work over this machine and rented ones.",
+      "required": ["places", "limits"],
+      "properties": {
+        "check": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One command that picks and runs the build, lint and tests of what a slice changed and of what depends on it. The environment variable SLICE_CHANGED names a file with the changed paths, one per line."
+        },
+        "tests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "integer", "minimum": 1, "default": 1, "description": "A check that ran fewer tests doesn't pass." },
+            "regex": { "type": "string", "minLength": 1, "description": "Finds the number of tests in the check's output, as group 1. Without it the usual test runners are known." }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at_once"],
+          "properties": {
+            "at_once": { "type": "integer", "minimum": 1, "description": "Slices that run at the same time, over all places." },
+            "dollars_a_month": { "type": "number", "minimum": 0, "description": "A slice starts only when the month stays under this even if everything that runs costs its most." }
+          }
+        },
+        "send": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paths"],
+          "description": "What a rented machine may get. Needed when a place is rented.",
+          "properties": {
+            "paths": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Globs of the only files that are sent." },
+            "never": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Globs of files that stay here although paths has them. Key files and .env stay here always." },
+            "words": {
+              "type": "array",
+              "description": "Words that are replaced before anything is sent. This file names where they are, never the words.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "git_identity": { "type": "boolean", "description": "The name and email address of git config." },
+                  "file": { "type": "string", "minLength": 1, "description": "A file with one word per line, or any file together with pattern." },
+                  "pattern": { "type": "string", "minLength": 1, "description": "A regular expression that finds the words in the file, as its group." },
+                  "whole_word": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "places": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Where slices run, the preferred place first.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind", "at_once"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+              "kind": { "type": "string", "description": "\"local\" for this machine, or a provider of rented machines: \"boat\"." },
+              "at_once": { "type": "integer", "minimum": 0 },
+              "setup": { "type": "string", "minLength": 1, "description": "Runs in the slice's folder before the worker. On a rented place it runs once, for the template." },
+              "prefix": { "type": "array", "items": { "type": "string" }, "description": "Goes in front of each command, for example nice." },
+              "memory_gb": { "type": "number", "minimum": 0, "description": "Local: what one slice needs." },
+              "leave_free_gb": { "type": "number", "minimum": 0, "description": "Local: what has to stay free besides." },
+              "key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "Rented: the environment variable with the provider's key." },
+              "dollars_an_hour": { "type": "number", "minimum": 0, "description": "Rented: the price of one machine." },
+              "machine": { "type": "object", "description": "Rented: more options for the provider, such as the size." },
+              "prepare": { "type": "string", "minLength": 1, "description": "Rented: installs what the template needs, before the code is there." },
+              "setup_minutes": { "type": "integer", "minimum": 1, "maximum": 300, "default": 60, "description": "Rented: the limit for making the template." }
+            }
+          }
+        },
+        "workers": {
+          "type": "object",
+          "description": "Coding agents by name.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command"],
+            "properties": {
+              "command": { "type": "string", "minLength": 1, "description": "Starts the agent in the slice's folder. SLICE_BRIEF names the file with its task." },
+              "rounds": { "type": "integer", "minimum": 1, "maximum": 10, "default": 3, "description": "How often it may try. It gets the failure of the last try." },
+              "dollars": { "type": "number", "minimum": 0, "description": "What the relay lets one slice spend on the model." },
+              "relay": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["upstream", "paths", "key_env"],
+                "description": "Lets the worker reach a model through SLICE_API_URL with SLICE_API_KEY, while the real key stays on this machine.",
+                "properties": {
+                  "upstream": { "type": "string", "pattern": "^https?://" },
+                  "paths": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^/" }, "description": "The only addresses it passes on." },
+                  "key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+                  "header": { "type": "string", "pattern": ":.*\\{key\\}", "default": "Authorization: Bearer {key}" },
+                  "prices": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number", "minimum": 0 },
+                    "description": "Dollars for a million tokens, by the name in the answer's usage. Not needed when the answer has usage.cost."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "fleet_triage": {
       "type": "object",

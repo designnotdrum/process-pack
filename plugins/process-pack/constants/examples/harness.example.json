@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "pack_version": "1.8.0",
+  "pack_version": "1.9.0",
   "repo_name": "component-monkey-app",
   "level": 2,
   "target_level": 3,
@@ -87,6 +87,32 @@
   "never_wait_checks": [
     "visual-regression"
   ],
+  "slice_workers": {
+    "check": "scripts/check-changed.sh \"$SLICE_CHANGED\"",
+    "tests": { "min": 1 },
+    "limits": { "at_once": 12, "dollars_a_month": 20 },
+    "send": {
+      "paths": ["packages/**", "src/**", "tests/**", "scripts/**", "package.json", "package-lock.json"],
+      "never": ["src/fixtures/customers/**"],
+      "words": [
+        { "git_identity": true },
+        { "file": "~/.config/component-monkey/words.txt", "whole_word": true }
+      ]
+    },
+    "places": [
+      { "name": "here", "kind": "local", "at_once": 2, "memory_gb": 4, "leave_free_gb": 8, "prefix": ["nice", "-n", "10"], "setup": "npm ci" },
+      { "name": "rented", "kind": "boat", "at_once": 10, "key_env": "BOAT_API_KEY", "dollars_an_hour": 0.036,
+        "prepare": "sudo apt-get update && sudo apt-get install -y nodejs npm", "setup": "npm ci && npm run build" }
+    ],
+    "workers": {
+      "agent": {
+        "command": "OPENAI_BASE_URL=\"$SLICE_API_URL/v1\" OPENAI_API_KEY=\"$SLICE_API_KEY\" coding-agent --prompt-file \"$SLICE_BRIEF\"",
+        "rounds": 3,
+        "dollars": 0.5,
+        "relay": { "upstream": "https://models.example.com", "paths": ["/v1/chat/completions"], "key_env": "MODEL_API_KEY" }
+      }
+    }
+  },
   "fleet_triage": {
     "max_open_prs": 10,
     "weekly_quota_breaker_pct": 70,
