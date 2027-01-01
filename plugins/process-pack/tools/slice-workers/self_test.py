@@ -54,6 +54,8 @@ class Fake:
     def reach(self, id_):
         if (CLOUD / "unreachable").exists():
             raise providers.Refused("the machine doesn't answer")
+        if (CLOUD / "odd-answer").exists():
+            raise KeyError("hostKey")
 
     def command(self, id_, script, port=None):
         home = CLOUD / id_
@@ -84,7 +86,7 @@ class World:
     """A made-up repository with its settings, its state folder and its cloud, in a new temporary folder."""
 
     def __init__(self, folder):
-        self.top, self.repo, self.cloud, self.state = folder, folder / "repo", folder / "cloud", folder / "state"
+        self.top, self.repo, self.cloud, self.state = folder, folder / "repo", folder / "cloud", folder / "a state folder"
         for path in (self.repo / "src", self.repo / "docs", self.repo / ".process", self.cloud):
             path.mkdir(parents=True)
         self.env = {**tool.clean_env(), "FAKE_CLOUD": str(self.cloud), "SLICE_WORKERS_STATE": str(self.state), "HOME": str(folder),
@@ -180,6 +182,8 @@ def test_1_slice(w):
     assert w.show("one", "src/a.txt") == "one\nmore" and w.changed("one") == ["src/a.txt"]
     assert w.git("status", "--porcelain") == "" and w.git("rev-parse", "--abbrev-ref", "HEAD") == "main"
     assert w.git("worktree", "list").count("\n") == 0
+    w.tool("run", w.slice("locked", run="git worktree lock .; echo more >> src/a.txt"), expect=0)
+    assert w.git("worktree", "list").count("\n") == 0, "a worktree stayed"
     has(w.tool("run", w.slice("one"), expect=2), "slice/one is there already")
     has(w.tool("run", w.slice("two"), "--base", "slice/one", expect=0), "two: done")
     assert w.show("two", "src/a.txt") == "one\nmore\nmore"
@@ -525,6 +529,10 @@ def test_9_template(w):
     w.settings["places"][1]["setup"] = "exit 4"
     w.save()
     has(w.tool("template", "make", "cloud", expect=1), "NOT DONE, setup ended with 4")
+    (w.cloud / "odd-answer").touch()
+    has(w.tool("template", "make", "cloud"), "NOT DONE, slice-workers failed: KeyError('hostKey')")
+    has(w.there("odd"), "odd: NOT DONE, slice-workers failed: KeyError('hostKey')")
+    (w.cloud / "odd-answer").unlink()
     only_template(w)
     w.tool("template", "delete", "cloud", expect=0)
     assert not w.machines()

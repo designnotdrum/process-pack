@@ -478,6 +478,12 @@ echo; echo "{nonce} $code $(( $(ended) - before ))"
         return f"cd {self.tree} && git add -A && {{ git diff --cached --quiet || git {as_tool} commit -qm {shlex.quote(self.out(message))}; }}"
 
 
+def remove_worktree(root, folder):
+    """Twice --force takes a locked one too."""
+    git(root, "worktree", "remove", "--force", "--force", str(folder), ok=(0, 128, 255))
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 class Here(Place):
     rented, machine = False, None
 
@@ -515,7 +521,7 @@ class Here(Place):
 
     def stop(self):
         if self.tree:
-            git(self.job.root, "worktree", "remove", "--force", str(self.folder))
+            remove_worktree(self.job.root, self.folder)
 
 
 class Rented(Place):
@@ -798,8 +804,7 @@ class State:
                     continue
                 folder = self.folder / "wt" / name
                 if folder.exists():
-                    git(self.root, "worktree", "remove", "--force", str(folder), ok=(0, 128))
-                    shutil.rmtree(folder, ignore_errors=True)
+                    remove_worktree(self.root, folder)
                 if (self.folder / "running" / f"{name}.json").exists():
                     ended = self.running()[name].get("ended")
                     self.log(*(("clean", name) if ended else ("end", name)), dollars=round(dollars, 4),
@@ -1222,6 +1227,8 @@ def template(root, state, settings, action, name):
         reason = "it was stopped by hand"
     except (NotDone, providers.Refused, Stop) as no:
         reason = str(no)
+    except Exception as error:                   # a fault of this tool still has to delete the machine
+        reason = f"slice-workers failed: {error!r}"
     done = path.exists() and json.loads(path.read_text())["id"] == place.machine
     with Hold():
         gone = True
