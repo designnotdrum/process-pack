@@ -1,10 +1,10 @@
 # process-pack
 
-process-pack is a Claude Code plugin for running work across several agents at once. Your agents get skills for writing delegate briefs, giving each file one owner, checking evidence before work is called done, and stopping at billing or permission walls instead of working around them. It also sets up a design system in a new repo, can keep Storybook and Figma in step with your components after each release, and can rebuild an old program in the Blood programming language.
+process-pack is a Claude Code plugin for running work across several agents at once. Codex, OpenCode and Gemini CLI can load its skills from your repository. Your agents get skills for writing delegate briefs, giving each file one owner, checking evidence before work is called done, and stopping at billing or permission walls instead of working around them. It also sets up a design system in a new repo, can keep Storybook and Figma in step with your components after each release, and can rebuild an old program in the Blood programming language.
 
 Everything specific to you, such as git identities, model tiers, your tracker and a repo's known hazards, goes in small constants files you generate once. The skills name no person, repo or company of yours, so the same pack works for anyone who installs it.
 
-**Status:** version 1.9.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 32 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 and F32 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)).
+**Status:** version 1.10.0. A pilot took one production ticket from recon through three review rounds to merge, with one process correction ([`PILOT-SCORECARD.md`](plugins/process-pack/docs/PILOT-SCORECARD.md)). There are 32 test fixtures. F01 to F18 and F27 to F31 have a recorded replay pass; F19 to F26 and F32 have not been replayed ([`REPLAY-REPORT.md`](plugins/process-pack/docs/REPLAY-REPORT.md)). The texts of `dispatch-brief` and `pp-upgrade` changed in 1.10.0 and have not been replayed since.
 
 ## Install
 
@@ -34,6 +34,34 @@ Everything specific to you, such as git identities, model tiers, your tracker an
 3. Work as you normally do. The skills start on their own triggers. When you ask for a delegate, `dispatch-brief` writes the brief. When you run two lanes, `lane-planner` builds the ownership table. When you call something done, `verification-gates` checks the evidence.
 
 Run `pp-init` again for a repo when its hazards change. It also reads your repeated corrections and proposes them as new standing rules.
+
+## Use it in Codex, OpenCode and Gemini CLI
+
+Run this from the pack inside a repository that has `.process/harness.json`, and commit what it writes. `pp-upgrade` does it for you, from level 0 on.
+
+```
+python3 <pack>/tools/pp-skills/pp_skills.py sync
+```
+
+It copies the repository's active skills to `.agents/skills` and writes a short list into `AGENTS.md` that says when to use each. Claude Code shows the same list when a session starts. Both come from [`skills/when-to-use.json`](plugins/process-pack/skills/when-to-use.json). Run `sync` again after an update of the pack. `pp_skills.py check` says what is out of date. `sync` stops and changes nothing when somebody edited a copy, or when the repository has its own skill with the same name.
+
+| | Claude Code | Codex | OpenCode | Gemini CLI |
+|---|---|---|---|---|
+| Skills | from the plugin | from `.agents/skills` | from `.agents/skills` | from `.agents/skills` |
+| List of when to use each skill | at session start | `AGENTS.md` | `AGENTS.md` | `AGENTS.md`, after the setting below |
+| Brief check, when the repository turns it on | yes | yes, except for encrypted briefs | yes | yes |
+| The other hooks below | yes | no | no | no |
+| Optional git hooks for commits and pushes | yes | yes | yes | yes |
+| Tried with version | 2.1.358 | 0.180.0 | 1.19.6 | 0.65.0 |
+
+Each tool listed each active skill once in a fresh clone. Whether a model then loads the right skill was counted in Claude Code only: 14 of 14 runs, up from 10 ([counts](plugins/process-pack/evals/skill-pickup/README.md)). Cursor's documentation says it reads `.agents/skills` too. That was not tried.
+
+What each tool needs from you:
+
+- **Claude Code:** trust the folder. The repository can name the plugin in `.claude/settings.json` (`claude plugin install process-pack@process-pack --scope project`), and a fresh clone then loads it once the folder is trusted.
+- **Codex:** use the copies or the Codex plugin, not both, or each skill is listed twice. Codex runs a project's hooks only in a trusted project, and only after you approve them with `/hooks`.
+- **OpenCode:** nothing for the skills. With the brief check on, the first start in a clone downloads OpenCode's plugin package. That took over two minutes in our test.
+- **Gemini CLI:** trust the folder, or it ignores the project's skills, settings and hooks. It reads `GEMINI.md` by default. To make it read `AGENTS.md`, put `{"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}}` in `.gemini/settings.json`.
 
 ## How skills read your constants
 
@@ -79,7 +107,7 @@ There are 21 skills. They are grouped here by the problem they solve.
 - **`tuning-playground`**: when a design direction is at the polish stage, turns the prototype's tokens into a small panel of controls a designer adjusts by eye. What they settle on goes back into the tokens and the taste rules.
 - **`desk-research`**: before you commit to a technical or design direction, gathers prior art into a source list, a summary and candidate directions.
 - **`pp-init`**: the setup interview above, plus the step that turns repeated corrections into proposed rules.
-- **`pp-upgrade`**: audits any repo against the L0 to L4 harness maturity ladder, advances it one rung at a time by writing `.process/harness.json`, `.process/principles.md`, and `.process/goals.md`, adds a managed pointer block to `AGENTS.md` (and optional `.githooks/` shims for non-plugin runtimes), and proves each new gate fails closed before the upgrade pull request opens.
+- **`pp-upgrade`**: audits any repo against the L0 to L4 harness maturity ladder, advances it one rung at a time by writing `.process/harness.json`, `.process/principles.md`, and `.process/goals.md`, copies the active skills to `.agents/skills`, adds a managed block to `AGENTS.md` that says when to use each (and optional `.githooks/` shims for non-plugin runtimes), and proves each new gate fails closed before the upgrade pull request opens.
 - **Harness check and benchmark tools** ([`tools/pp-check/`](plugins/process-pack/tools/pp-check/), [`tools/abba-bench/`](plugins/process-pack/tools/abba-bench/)): `pp_check.py audit` prints a read-only L0 to L4 readiness scorecard for any repo (with `--json` for scripts). `pp_check.py` routes checks by changed files (`fast_portable` vs `full_native`), fails closed when zero tests run, records exact-SHA check and independent-review receipts under `<git-dir>/process-pack/` (one set per worktree), and bisects failed commit batches with `pp_check.py bisect`. `abba_bench.py` runs any repo benchmark interleaved (`A-B-B-A`) between base and `HEAD` in detached worktrees and blocks regressions past the configured percentage limit.
 
 ### Start a repo with a real design system
@@ -130,18 +158,19 @@ Hooks enforce rules the model cannot skip.
 | `protected-path-guard` | `PreToolUse`, Edit/Write | Blocks edits to paths listed under `protected_paths` in `.process/harness.json` unless the declared override is set. Silent when unconfigured. | automatically, by the plugin |
 | `wall-guard` | `PreToolUse`, Bash | Blocks a command that uses one config directory's runtime from another's session, such as personal from work. An allowlist covers real exceptions. | automatically, by the plugin |
 | `commit-gate` | `PreToolUse`, `git commit` (and `--git-hook`) | Checks staged files against `protected_paths`, path-to-model `invariants`, and `stub-guard` markers before a commit lands. Reusable as `.githooks/pre-commit`. | automatically, by the plugin |
-| `pr-and-push-gate` | `PreToolUse`, `gh pr create`/`ready`, `git push` (and `--git-hook`) | Requires exact-SHA receipts matching `HEAD` before pushing or opening a pull request: diff-routed check with `tests_run >= min_tests` (L1+), independent review on risk triggers (L2+), and ABBA benchmark pass on watched paths (L3+). Reusable as `.githooks/pre-push`. | automatically, by the plugin |
+| `pr-and-push-gate` | `PreToolUse`, `gh pr create`/`ready`, `git push` (and `--git-hook`) | Requires exact-SHA receipts matching `HEAD` before pushing or opening a pull request: diff-routed check with `tests_run >= min_tests` (L1+), independent review on risk triggers (L2+), and ABBA benchmark pass on watched paths (L3+). With `"gate_on": "ready"`, a push to a draft or to a branch without a pull request passes, and the receipts are needed to mark it ready, to open one that isn't a draft, or to push to one that is ready. When GitHub can't say which it is, the push needs the receipts, so that unchecked code can't land in a pull request under review. Reusable as `.githooks/pre-push`. | automatically, by the plugin |
+| `brief-gate` | `PreToolUse`, tools that start an agent | With `"brief_check": true` in `.process/harness.json`, at any level, refuses a brief that doesn't say which repository, how the agent is isolated, what to do when blocked, what to report, what is out of scope, or why. The refusal names what is missing. It reads wording and can't judge quality. A brief with a line that starts with `Lookup:` passes, and so do read-only agents such as Explore. | automatically, by the plugin. `pp_skills.py sync` adds it for Codex, OpenCode and Gemini CLI |
 | `stub-guard` | `PreToolUse`, `git commit` | Searches the staged diff for the local-only stub markers your repo declares and blocks the commit with the list of files. Also called by `commit-gate`. | via `commit-gate` or by hand |
 | `design-onboard-nudge` | `SessionStart` | In a repo with UI files and no DESIGN.md, tells the agent to run `design-onboard` first. Never blocks. | automatically, by the plugin |
 | `design-review-gate` | `PreToolUse`, `gh pr create` | Blocks a pull request that changes UI files until `design-review` has recorded a review of the branch's latest UI commit. Applies only in repos onboarded for design, so client and open-source repos are never blocked. | automatically, by the plugin |
 
 Each hook's README under [`plugins/process-pack/hooks/`](plugins/process-pack/hooks/) has its setup.
 
-Enforcement works in Claude Code only, on a laptop or in Cyrus. The skills, scripts and hook decisions are written so that Codex, OpenCode or pi can be added later with a small adapter each.
+In Claude Code all of these work, on a laptop or in Cyrus. In Codex, OpenCode and Gemini CLI only `brief-gate` does. `commit-gate` and `pr-and-push-gate` also work as git hooks, whichever tool runs git.
 
 ## Requirements
 
-- **Claude Code**, or any harness that loads Claude Code plugins and skills.
+- **Claude Code** for everything. Codex, OpenCode and Gemini CLI for the parts in the table above.
 - **Python 3** for the hooks and the slice runner, and for the break script and the example of `port-to-blood`.
 - **A boat.dev account** only if the slice runner should rent machines.
 - **Blood** for `port-to-blood`, on macOS or Linux. The skill was tried with versions 0.0.24 and 0.0.25 and tells your agent how to install Blood.
@@ -152,12 +181,12 @@ Enforcement works in Claude Code only, on a laptop or in Cyrus. The skills, scri
 
 ## Adding or changing a skill
 
-Read [`docs/authoring.md`](plugins/process-pack/docs/authoring.md) first. Three rules matter most.
+Read [`docs/authoring.md`](plugins/process-pack/docs/authoring.md) first. Four rules matter most.
 
 1. **No proper nouns in skill text.** If a sentence stops making sense when you swap in a different person, repo or org, it belongs in a constants file.
-2. **A skill ships only when it passes its fixtures.** A top-tier model, given only the skill's text and a test fixture, has to make the call the rubric expects. If it does not, change the skill, never the fixture.
-
-3. **Docs follow [`docs/agents/docs-voice.md`](docs/agents/docs-voice.md).** In Claude Code, Codex and OpenCode, a check in this repo blocks `gh pr create` until the docs have been checked against your branch.
+2. **A new skill needs its line in `skills/when-to-use.json`.** A test fails without it.
+3. **A skill ships only when it passes its fixtures.** A top-tier model, given only the skill's text and a test fixture, has to make the call the rubric expects. If it does not, change the skill, never the fixture.
+4. **Docs follow [`docs/agents/docs-voice.md`](docs/agents/docs-voice.md).** In Claude Code, Codex and OpenCode, a check in this repo blocks `gh pr create` until the docs have been checked against your branch.
 
 More docs:
 
