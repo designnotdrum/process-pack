@@ -7,6 +7,8 @@ the list of when to use them into AGENTS.md.
 to .agents/skills, which Codex, OpenCode and Gemini CLI read. Claude Code
 doesn't read that folder and gets the skills from the plugin, so no harness
 lists one twice. It also writes the process-pack block in AGENTS.md.
+With "brief_check": true in .process/harness.json it also gives Codex, OpenCode
+and Gemini CLI the check on incomplete briefs (hooks/brief-gate).
 .process/skills.json records the version and a hash of every copied file.
 
 `check` changes nothing. It names each copy and block that differs from this
@@ -34,6 +36,18 @@ OTHER_FOLDERS = (".claude/skills", ".opencode/skills", ".gemini/skills")
 RECORD = ".process/skills.json"
 BEGIN = "<!-- process-pack:begin -->"
 END = "<!-- process-pack:end -->"
+BRIEF_GATE = ".process/hooks/brief_gate.py"
+# Settings files that other things share: path -> (event, our entry).
+HOOK_SETTINGS = {
+    ".codex/hooks.json": ("PreToolUse", {
+        "matcher": "spawn_agent$|delegate_task$",
+        "hooks": [{"type": "command", "command": f'python3 "$(git rev-parse --show-toplevel)/{BRIEF_GATE}"', "timeout": 10}],
+    }),
+    ".gemini/settings.json": ("BeforeTool", {
+        "matcher": "^invoke_agent$|(spawn_agent|delegate_task)$",
+        "hooks": [{"type": "command", "command": f'python3 "$GEMINI_PROJECT_DIR/{BRIEF_GATE}"', "timeout": 10000}],
+    }),
+}
 SOURCE = "https://github.com/designnotdrum/process-pack/tree/main/plugins/process-pack"
 
 
@@ -58,7 +72,30 @@ def wanted_files(harness):
         for path in sorted(folder.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 files[f"{COPIES}/{name}/{path.relative_to(folder).as_posix()}"] = path.read_bytes()
+    if harness.get("brief_check") is True:
+        files[BRIEF_GATE] = (PACK / "hooks/brief-gate/brief_gate.py").read_bytes()
+        files[".opencode/plugins/process-pack-brief-gate.js"] = (PACK / "hooks/brief-gate/opencode.js").read_bytes()
     return files
+
+
+def wanted_settings(root, harness):
+    """The shared settings files that have to change: path -> new content. Keeps everything that isn't ours."""
+    changes = {}
+    for rel, (event, entry) in HOOK_SETTINGS.items():
+        text = read_text(root / rel)
+        wanted = [entry] if harness.get("brief_check") is True else []
+        if not wanted and BRIEF_GATE not in text:
+            continue
+        try:
+            data = json.loads(text or "{}")
+            entries = data.setdefault("hooks", {}).setdefault(event, [])
+            others = [e for e in entries if BRIEF_GATE not in json.dumps(e)]
+        except (ValueError, AttributeError, TypeError):
+            raise Refused(f"{rel} isn't plain JSON with hooks, so the brief check can't be added to it") from None
+        if [e for e in entries if e not in others] != wanted:
+            data["hooks"][event] = others + wanted
+            changes[rel] = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    return changes
 
 
 def recorded_files(root):
@@ -142,6 +179,8 @@ def check(root):
         elif digest(path.read_bytes()) != digest(content):
             found.append(f"{rel} differs from process-pack {hc.installed_pack_version()}")
     found += [f"{rel} is no longer needed" for rel in recorded if rel not in files and (root / rel).is_file()]
+    found += [f"{rel} has no brief check, or an old one" if harness.get("brief_check") is True else f"{rel} still has the brief check"
+              for rel in wanted_settings(root, harness)]
     if block(root, harness) not in read_text(root / "AGENTS.md"):
         found.append("the process-pack block in AGENTS.md is missing or out of date")
     return found
@@ -157,7 +196,8 @@ def sync(root):
         raise Refused("nothing was changed.\n  " + "\n  ".join(found))
     record = {"pack_version": hc.installed_pack_version(), "files": {rel: digest(data) for rel, data in files.items()}}
     agents = with_block(read_text(root / "AGENTS.md"), block(root, harness))
-    files = {**files, "AGENTS.md": agents.encode(), RECORD: (json.dumps(record, indent=2) + "\n").encode()}
+    settings = {rel: text.encode() for rel, text in wanted_settings(root, harness).items()}
+    files = {**files, **settings, "AGENTS.md": agents.encode(), RECORD: (json.dumps(record, indent=2) + "\n").encode()}
     touched = []
     for rel, content in files.items():
         path = root / rel
@@ -172,7 +212,7 @@ def sync(root):
             path.unlink()
             touched.append(rel)
             for folder in path.parents:
-                if folder == root / COPIES or root not in folder.parents or any(folder.iterdir()):
+                if folder in (root / COPIES, root / ".process") or root not in folder.parents or any(folder.iterdir()):
                     break
                 folder.rmdir()
     return touched

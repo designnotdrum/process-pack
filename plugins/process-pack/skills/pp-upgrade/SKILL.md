@@ -26,6 +26,7 @@ Different repositories warrant different harness weight. Pick the lowest rung th
   - `.process/harness.json` exists with `level: 1`, validated against `constants/schemas/harness.schema.json`.
   - `.process/principles.md` (durable tradeoffs, defaults, hard invariants, <= 60 lines) and `.process/goals.md` (subsystem priorities, check budgets, verification bars, <= 60 lines) exist and are read fresh by `repo-bootstrap`.
   - Test command is wrapped via `tools/pp-check/pp_check.py` with the **zero-work guard** enabled (`tests_run >= min_tests`, exact-SHA check receipt).
+  - `brief_check: true` refuses a delegate whose brief lacks a required block. Offer it to a repo that hands out work, at any level. Run `pp_skills.py sync` after setting it, and tell the owner which harnesses ask to trust the new hook.
   - `gate_on` is chosen with the owner. `every_push`, the default, asks for the receipt at each push and pull request. `ready` lets drafts and pushes to them through and asks when a pull request is marked ready or created ready, which fits a repo that pushes failing tests first.
   - `review_policy` sets an independent reviewer, `require_live_repro: true`, and `max_rounds: 2`.
   - Mechanical rules previously living as prose in agent instruction files are moved into `protected_paths`, lints, or hooks.
@@ -73,6 +74,8 @@ Before opening the upgrade PR or bumping `level`, run one live check for every g
 
 - Run `pp_check.py --lane auto` on the branch and confirm `tests_run > 0` and a valid exact-SHA check receipt is written.
 - Confirm the zero-work parser actually reads the repo's test output (and set `zero_work.regex` or `zero_work.junit_path` if the runner uses a custom format).
+- For `brief_check`, start one delegate with a one-line brief and confirm the refusal, then one with a complete brief.
+- For `gate_on: "ready"`, confirm that a push to a draft passes and that marking it ready without a receipt is blocked.
 - For any new `protected_paths` or `invariants` rule, dry-run or test one blocked case to confirm the glob matches as intended.
 - For any new `benchmarks` entry (L3), run `abba_bench.py --all` once and record the baseline median wall-clock time.
 - For L2 diff-routing changes, dry-run one portable diff and one native diff to confirm portable paths do not accidentally fall through to `full_native`.

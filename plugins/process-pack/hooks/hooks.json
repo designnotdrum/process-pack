@@ -28,6 +28,16 @@
         ]
       },
       {
+        "matcher": "^(Agent|Task)$|(delegate_task|spawn_agent)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/brief-gate/brief_gate.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {

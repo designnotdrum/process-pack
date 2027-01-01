@@ -56,6 +56,11 @@
       "default": "origin/main",
       "description": "Default git ref used when computing branch diffs for gate routing."
     },
+    "brief_check": {
+      "type": "boolean",
+      "default": false,
+      "description": "Refuse to start another agent with a brief that lacks the repository, its isolation, what to do when blocked, the report, what is out of scope, or the reason. Works at any level."
+    },
     "gate_on": {
       "type": "string",
       "enum": ["every_push", "ready"],

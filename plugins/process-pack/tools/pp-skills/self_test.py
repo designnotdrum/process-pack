@@ -157,5 +157,54 @@ class WhenToUse(Repo):
         self.assertNotIn("pp_skills.py", repo_bootstrap.bootstrap_text(str(self.root)))
 
 
+class BriefCheck(Repo):
+    """With "brief_check": true, the harnesses without the plugin get the check from the repository."""
+
+    FILES = (".process/hooks/brief_gate.py", ".opencode/plugins/process-pack-brief-gate.js", ".codex/hooks.json", ".gemini/settings.json")
+
+    def test_nothing_is_wired_without_the_setting(self):
+        pp_skills.sync(self.root)
+        self.assertEqual([f for f in self.FILES if (self.root / f).exists()], [])
+
+    def test_the_setting_wires_three_harnesses(self):
+        self.harness(brief_check=True)
+        pp_skills.sync(self.root)
+        self.assertEqual(pp_skills.check(self.root), [])
+        self.assertEqual(self.read(self.FILES[0]), (PACK / "hooks/brief-gate/brief_gate.py").read_text())
+        self.assertIn("brief_gate.py", json.dumps(json.loads(self.read(".codex/hooks.json"))["hooks"]["PreToolUse"]))
+        self.assertIn("brief_gate.py", json.dumps(json.loads(self.read(".gemini/settings.json"))["hooks"]["BeforeTool"]))
+
+    def test_other_settings_and_hooks_stay(self):
+        self.harness(brief_check=True)
+        mine = {"matcher": "^Bash$", "hooks": [{"type": "command", "command": "mine"}]}
+        self.write(".codex/hooks.json", json.dumps({"hooks": {"PreToolUse": [mine]}}))
+        self.write(".gemini/settings.json", json.dumps({"context": {"fileName": "AGENTS.md"}}))
+        pp_skills.sync(self.root)
+        pp_skills.sync(self.root)
+        codex = json.loads(self.read(".codex/hooks.json"))["hooks"]["PreToolUse"]
+        self.assertEqual((len(codex), codex[0]), (2, mine))
+        self.assertEqual(json.loads(self.read(".gemini/settings.json"))["context"], {"fileName": "AGENTS.md"})
+
+    def test_a_settings_file_it_cannot_read_is_kept(self):
+        self.harness(brief_check=True)
+        self.write(".gemini/settings.json", "{ // mine\n}")
+        with self.assertRaisesRegex(pp_skills.Refused, ".gemini/settings.json"):
+            pp_skills.sync(self.root)
+        self.assertEqual(self.read(".gemini/settings.json"), "{ // mine\n}")
+        self.assertFalse((self.root / "AGENTS.md").exists())
+
+    def test_turning_it_off_takes_our_parts_out(self):
+        self.harness(brief_check=True)
+        mine = {"matcher": "^Bash$", "hooks": [{"type": "command", "command": "mine"}]}
+        self.write(".codex/hooks.json", json.dumps({"hooks": {"PreToolUse": [mine]}}))
+        pp_skills.sync(self.root)
+        self.harness()
+        self.assertTrue(pp_skills.check(self.root))
+        pp_skills.sync(self.root)
+        self.assertEqual(pp_skills.check(self.root), [])
+        self.assertFalse((self.root / self.FILES[0]).exists())
+        self.assertEqual(json.loads(self.read(".codex/hooks.json"))["hooks"]["PreToolUse"], [mine])
+
+
 if __name__ == "__main__":
     unittest.main()
