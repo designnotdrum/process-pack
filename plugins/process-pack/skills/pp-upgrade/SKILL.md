@@ -26,6 +26,7 @@ Different repositories warrant different harness weight. Pick the lowest rung th
   - `.process/harness.json` exists with `level: 1`, validated against `constants/schemas/harness.schema.json`.
   - `.process/principles.md` (durable tradeoffs, defaults, hard invariants, <= 60 lines) and `.process/goals.md` (subsystem priorities, check budgets, verification bars, <= 60 lines) exist and are read fresh by `repo-bootstrap`.
   - Test command is wrapped via `tools/pp-check/pp_check.py` with the **zero-work guard** enabled (`tests_run >= min_tests`, exact-SHA check receipt).
+  - `gate_on` is chosen with the owner. `every_push`, the default, asks for the receipt at each push and pull request. `ready` lets drafts and pushes to them through and asks when a pull request is marked ready or created ready, which fits a repo that pushes failing tests first.
   - `review_policy` sets an independent reviewer, `require_live_repro: true`, and `max_rounds: 2`.
   - Mechanical rules previously living as prose in agent instruction files are moved into `protected_paths`, lints, or hooks.
 - **L2 (Fast Loop + Multi-Agent Throughput):**

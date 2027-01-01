@@ -56,6 +56,12 @@
       "default": "origin/main",
       "description": "Default git ref used when computing branch diffs for gate routing."
     },
+    "gate_on": {
+      "type": "string",
+      "enum": ["every_push", "ready"],
+      "default": "every_push",
+      "description": "From level 1 on, what needs receipts. \"every_push\": each push and each pull request. \"ready\": marking a pull request ready, creating one that isn't a draft, and pushing to one that isn't a draft or to the base branch. Drafts and pushes to them pass."
+    },
     "checks": {
       "type": "object",
       "additionalProperties": false,
