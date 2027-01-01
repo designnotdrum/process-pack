@@ -11,10 +11,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PACK = HERE.parent.parent
-sys.path[:0] = [str(HERE), str(PACK / "hooks" / "harness-common")]
+sys.path[:0] = [str(HERE), str(PACK / "hooks" / "harness-common"), str(PACK / "hooks" / "repo-bootstrap")]
 
 import harness_common as hc  # noqa: E402
 import pp_skills  # noqa: E402
+import repo_bootstrap  # noqa: E402
 
 
 class Repo(unittest.TestCase):
@@ -62,6 +63,7 @@ class Copies(Repo):
         self.assertTrue(pp_skills.check(self.root))
         pp_skills.sync(self.root)
         self.assertEqual(self.listed(), ["lane-planner"])
+        self.assertNotIn("verification-gates", self.read("AGENTS.md"))
 
     def test_check_names_an_older_copy(self):
         pp_skills.sync(self.root)
@@ -104,6 +106,55 @@ class Copies(Repo):
         self.write(".gitignore", ".agents/\n")
         with self.assertRaisesRegex(pp_skills.Refused, "gitignore"):
             pp_skills.sync(self.root)
+
+
+class WhenToUse(Repo):
+    def test_every_skill_has_one_short_line(self):
+        skills = {p.parent.name for p in (PACK / "skills").glob("*/SKILL.md")}
+        moments = hc.load_moments()
+        self.assertEqual(set(moments), skills)
+        for name, moment in moments.items():
+            self.assertLessEqual(len(moment), 80, name)
+            self.assertNotIn("\n", moment)
+
+    def test_agents_md_and_the_session_start_say_the_same(self):
+        pp_skills.sync(self.root)
+        lines = hc.skill_lines(["lane-planner", "verification-gates"])
+        self.assertEqual(len(lines), 3)
+        text = "\n".join(lines)
+        self.assertIn(text, self.read("AGENTS.md"))
+        self.assertIn(text, repo_bootstrap.bootstrap_text(str(self.root)))
+
+    def test_a_change_in_the_source_changes_both_and_check_notices(self):
+        pp_skills.sync(self.root)
+        moments = dict(hc.load_moments(), **{"lane-planner": "a made-up moment"})
+        original, hc.load_moments = hc.load_moments, lambda: moments
+        self.addCleanup(setattr, hc, "load_moments", original)
+        self.assertIn("a made-up moment", repo_bootstrap.bootstrap_text(str(self.root)))
+        self.assertIn("AGENTS.md", " ".join(pp_skills.check(self.root)))
+        pp_skills.sync(self.root)
+        self.assertIn("a made-up moment", self.read("AGENTS.md"))
+        self.assertEqual(pp_skills.check(self.root), [])
+
+    def test_the_rest_of_agents_md_stays(self):
+        self.write("AGENTS.md", f"# Mine\n\n{pp_skills.BEGIN}\nold\n{pp_skills.END}\n\nLast line.\n")
+        pp_skills.sync(self.root)
+        text = self.read("AGENTS.md")
+        self.assertTrue(text.startswith("# Mine\n\n" + pp_skills.BEGIN))
+        self.assertTrue(text.endswith(pp_skills.END + "\n\nLast line.\n"))
+        self.assertNotIn("\nold\n", text)
+
+    def test_the_block_names_only_files_that_exist(self):
+        pp_skills.sync(self.root)
+        self.assertNotIn("principles.md", self.read("AGENTS.md"))
+        self.write(".process/principles.md", "- x\n")
+        pp_skills.sync(self.root)
+        self.assertIn("principles.md", self.read("AGENTS.md"))
+
+    def test_session_start_says_when_the_copies_are_out_of_date(self):
+        self.assertIn("pp_skills.py", repo_bootstrap.bootstrap_text(str(self.root)))
+        pp_skills.sync(self.root)
+        self.assertNotIn("pp_skills.py", repo_bootstrap.bootstrap_text(str(self.root)))
 
 
 if __name__ == "__main__":

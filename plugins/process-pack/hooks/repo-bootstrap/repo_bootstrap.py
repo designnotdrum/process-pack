@@ -3,7 +3,7 @@
 repo-bootstrap: SessionStart hook.
 
 When a repository has .process/harness.json, injects a compact summary of the
-repo's active process-pack harness (maturity level, active skills, diff-routed
+repo's active process-pack harness (maturity level, when to use which skill, diff-routed
 checks, review policy, protected paths, invariants, and short principles/goals
 files) into session context, plus a one-line upgrade notice if the repo trails
 the installed process-pack version.
@@ -23,7 +23,10 @@ HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent / "harness-common"))
 
+sys.path.insert(0, str(PLUGIN_ROOT / "tools" / "pp-skills"))
+
 import harness_common as hc  # noqa: E402
+import pp_skills  # noqa: E402
 
 INLINE_LINE_LIMIT = 60
 
@@ -77,7 +80,7 @@ def bootstrap_text(cwd, installed_version=None):
 
     skills = harness.get("active_skills") or []
     if skills:
-        lines.append(f"- Active skills: {', '.join(skills)}")
+        lines += ["", *hc.skill_lines(skills), ""]
 
     checks = harness.get("checks") or {}
     if checks:
@@ -116,7 +119,13 @@ def bootstrap_text(cwd, installed_version=None):
     if never_wait:
         lines.append(f"- Never-wait checks: {', '.join(never_wait)}")
 
-    if pack_ver and repo_ver and hc.is_version_behind(repo_ver, pack_ver):
+    behind = bool(pack_ver and repo_ver and hc.is_version_behind(repo_ver, pack_ver))
+    if not behind and pp_skills.check(root):
+        lines.append(
+            "- The skills in `.agents/skills` or the block in `AGENTS.md` are out of date. "
+            f"Run `python3 \"{PLUGIN_ROOT / 'tools' / 'pp-skills' / 'pp_skills.py'}\" sync`."
+        )
+    if behind:
         lines.append(
             f"- Upgrade available: process-pack {pack_ver} installed (repo is on {repo_ver}, {level_str}). Run `/pp-upgrade` when ready."
         )
@@ -203,6 +212,7 @@ def _dry_run():
     out = bootstrap_text(str(r3), installed_version="1.8.0")
     check("active repo returns context", out is not None)
     check("includes level and target", "L2 (target L3)" in (out or ""))
+    check("says when to use each skill", "- about to say that something is done: `verification-gates`" in (out or ""))
     check("inlines principles", "Keep hot loops allocation-free." in (out or ""))
     check("inlines goals", "Fast checks under 60s." in (out or ""))
     check("emits upgrade notice when behind", "Upgrade available: process-pack 1.8.0" in (out or ""))

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-pp_skills: puts a repository's active skills where every harness looks.
+pp_skills: puts a repository's active skills where every harness looks, and
+the list of when to use them into AGENTS.md.
 
 `sync` copies the skills that .process/harness.json names under active_skills
 to .agents/skills, which Codex, OpenCode and Gemini CLI read. Claude Code
 doesn't read that folder and gets the skills from the plugin, so no harness
-lists one twice.
+lists one twice. It also writes the process-pack block in AGENTS.md.
 .process/skills.json records the version and a hash of every copied file.
 
-`check` changes nothing. It names each copy that differs from this
+`check` changes nothing. It names each copy and block that differs from this
 version of the pack, and exits 1 when there is one.
 
 Usage, inside the repository:
@@ -31,6 +32,9 @@ COPIES = ".agents/skills"
 # OpenCode and Gemini CLI read more than one of these, so a name in two of them is a clash.
 OTHER_FOLDERS = (".claude/skills", ".opencode/skills", ".gemini/skills")
 RECORD = ".process/skills.json"
+BEGIN = "<!-- process-pack:begin -->"
+END = "<!-- process-pack:end -->"
+SOURCE = "https://github.com/designnotdrum/process-pack/tree/main/plugins/process-pack"
 
 
 class Refused(Exception):
@@ -63,6 +67,37 @@ def recorded_files(root):
     except (OSError, ValueError, AttributeError):
         return {}
     return files if isinstance(files, dict) else {}
+
+
+def block(root, harness):
+    lines = [BEGIN, f"This repository uses the process-pack harness (`{hc.HARNESS_RELATIVE_PATH}`)."]
+    docs = [harness.get("principles_file", ".process/principles.md"), harness.get("goals_file", ".process/goals.md")]
+    docs = [f"`{d}`" for d in docs if d and (root / d).is_file()]
+    if docs:
+        lines.append(f"Read {' and '.join(docs)} before making design decisions.")
+    if harness.get("checks"):
+        lines.append("Run checks through `pp-check` so exact-SHA receipts and zero-work guards stay valid before push or PR creation.")
+    names = active_skills(harness)
+    if names:
+        lines += ["", *hc.skill_lines(names), "",
+                  f"Files that a skill names under `tools/`, `constants/` or `hooks/` are in [process-pack]({SOURCE})."]
+    return "\n".join([*lines, END])
+
+
+def with_block(text, new):
+    """AGENTS.md with its process-pack block replaced, or added at the end."""
+    if text.count(BEGIN) != text.count(END) or text.count(BEGIN) > 1:
+        raise Refused(f"AGENTS.md needs one `{BEGIN}` and one `{END}` after it")
+    if BEGIN not in text:
+        return f"{text.rstrip()}\n\n{new}\n".lstrip()
+    before, rest = text.split(BEGIN)
+    if END not in rest:
+        raise Refused(f"AGENTS.md has `{END}` before `{BEGIN}`")
+    return before + new + rest.split(END)[1]
+
+
+def read_text(path):
+    return path.read_text() if path.is_file() else ""
 
 
 def clashes(root, harness, files, recorded):
@@ -107,6 +142,8 @@ def check(root):
         elif digest(path.read_bytes()) != digest(content):
             found.append(f"{rel} differs from process-pack {hc.installed_pack_version()}")
     found += [f"{rel} is no longer needed" for rel in recorded if rel not in files and (root / rel).is_file()]
+    if block(root, harness) not in read_text(root / "AGENTS.md"):
+        found.append("the process-pack block in AGENTS.md is missing or out of date")
     return found
 
 
@@ -119,7 +156,8 @@ def sync(root):
     if found:
         raise Refused("nothing was changed.\n  " + "\n  ".join(found))
     record = {"pack_version": hc.installed_pack_version(), "files": {rel: digest(data) for rel, data in files.items()}}
-    files = {**files, RECORD: (json.dumps(record, indent=2) + "\n").encode()}
+    agents = with_block(read_text(root / "AGENTS.md"), block(root, harness))
+    files = {**files, "AGENTS.md": agents.encode(), RECORD: (json.dumps(record, indent=2) + "\n").encode()}
     touched = []
     for rel, content in files.items():
         path = root / rel

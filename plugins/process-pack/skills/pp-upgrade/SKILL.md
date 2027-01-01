@@ -61,14 +61,8 @@ Execute only what belongs to the chosen rung:
 3. **Wire cross-runtime pickup** (from L0 on) so every agent harness works under the same rules:
    - Run `tools/pp-skills/pp_skills.py sync` after each change of `active_skills` or `pack_version`, and commit what it writes. It copies the active skills to `.agents/skills`. Those copies are the pack's: change a skill in the pack, not there. When it stops, it names the files in the way. Ask the owner which one stays.
    - For the harness that loads the pack as a plugin, declare the plugin in the repo's own settings (project scope), so a clone offers it. Never copy the skills into that harness's own skill folder too: it would list each one twice.
-   - Maintain one short managed pointer block in the repo's root agent instructions file (`AGENTS.md` or equivalent):
-     ```markdown
-     <!-- process-pack:begin -->
-     This repository uses the process-pack harness (`.process/harness.json`).
-     Read `.process/principles.md` and `.process/goals.md` before making design decisions.
-     Run checks through `pp-check` so exact-SHA receipts and zero-work guards stay valid before push or PR creation.
-     <!-- process-pack:end -->
-     ```
+   - The same command writes the block between `<!-- process-pack:begin -->` and `<!-- process-pack:end -->` in `AGENTS.md`: when to use each active skill, and the pointers that fit this repo's level. Don't edit the block by hand. The moments come from `skills/when-to-use.json` in the pack, and the session-start message is made from the same file.
+   - Check that each harness the team uses reads `AGENTS.md`. One that looks for another file name needs that set in its project settings.
    - Offer to install optional repo-local git hooks (`.githooks/pre-commit` calling `commit_gate.py --git-hook`, `.githooks/pre-push` calling `pr_and_push_gate.py --git-hook`) when non-plugin agent runtimes or terminal commits need identical mechanical enforcement.
 4. **Add L2/L3/L4 mechanics** as applicable: diff-routed globs, `abba-bench` entries, or `invariants` mappings.
 
