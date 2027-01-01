@@ -191,6 +191,7 @@ class BriefCheck(Repo):
         with self.assertRaisesRegex(pp_skills.Refused, ".gemini/settings.json"):
             pp_skills.sync(self.root)
         self.assertEqual(self.read(".gemini/settings.json"), "{ // mine\n}")
+        self.assertTrue([line for line in pp_skills.check(self.root) if ".gemini/settings.json" in line])
         self.assertFalse((self.root / "AGENTS.md").exists())
 
     def test_turning_it_off_takes_our_parts_out(self):

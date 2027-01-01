@@ -99,11 +99,11 @@ def gate_actions(command):
             while j < len(rest) and rest[j] in ("-C", "-c", "--git-dir", "--work-tree"):
                 j += 2
             if j < len(rest) and rest[j] == "push":
-                # Deleting a remote branch (`git push origin --delete ...` or `:branch`) does not need checks
+                # Deleting a remote branch (`git push origin --delete ...` or `:branch`) does not need checks. A lone `:` pushes all matching branches.
                 push_args = rest[j + 1:]
                 if "--delete" in push_args or "-d" in push_args:
                     continue
-                if any(a.startswith(":") for a in push_args):
+                if any(a.startswith(":") and a != ":" for a in push_args):
                     continue
                 yield "push", None, push_args
 
@@ -158,7 +158,7 @@ def pushed_branches(root, args):
             name = _current_branch(root)
         elif name.startswith("refs/heads/"):
             name = name[len("refs/heads/"):]
-        elif name.startswith("refs/") or re.search(r"[$`*]", name) or hc.run_git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{name}"):
+        elif not name or name.startswith("refs/") or re.search(r"[$`*]", name) or hc.run_git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{name}"):
             name = None
         branches.append(name)
     return branches
@@ -455,6 +455,7 @@ def _dry_run():
     check("ready: a push to the base branch is blocked", "base branch" in (ready("git push origin HEAD:main") or ""))
     check("ready: HEAD:other asks for the other branch", ready("git push origin HEAD:refs/heads/other") is None and asked[-1] == "other")
     check("ready: pushing everything is blocked", ready("git push --all") is not None)
+    check("ready: pushing all matching branches is blocked", ready("git push origin :") is not None)
     check("ready: a draft pull request passes", ready("gh pr create --draft --fill") is None and ready("gh pr create -d") is None)
     check("ready: a pull request that isn't a draft is blocked", ready("gh pr create --fill") is not None)
     check("ready: marking ready is blocked", ready("gh pr ready 12") is not None)

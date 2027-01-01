@@ -179,8 +179,11 @@ def check(root):
         elif digest(path.read_bytes()) != digest(content):
             found.append(f"{rel} differs from process-pack {hc.installed_pack_version()}")
     found += [f"{rel} is no longer needed" for rel in recorded if rel not in files and (root / rel).is_file()]
-    found += [f"{rel} has no brief check, or an old one" if harness.get("brief_check") is True else f"{rel} still has the brief check"
-              for rel in wanted_settings(root, harness)]
+    try:
+        found += [f"{rel} has no brief check, or an old one" if harness.get("brief_check") is True else f"{rel} still has the brief check"
+                  for rel in wanted_settings(root, harness)]
+    except Refused as e:
+        found.append(str(e))
     if block(root, harness) not in read_text(root / "AGENTS.md"):
         found.append("the process-pack block in AGENTS.md is missing or out of date")
     return found
