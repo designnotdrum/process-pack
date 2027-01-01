@@ -1,6 +1,7 @@
 """Schema tests for .process/harness.json (constants/schemas/harness.schema.json)."""
 import copy
 import json
+import sys
 from pathlib import Path
 
 CONSTANTS = Path(__file__).resolve().parent.parent
@@ -44,6 +45,22 @@ def test_example_harness_validates():
     _run_with_jsonschema()
 
 
+def test_slice_workers_example_passes_the_tools_own_validator():
+    sys.path.insert(0, str(CONSTANTS.parent / "tools" / "slice-workers"))
+    from slice_workers import validate
+
+    block = SCHEMA["properties"]["slice_workers"]
+    assert validate(EXAMPLE["slice_workers"], block, "slice_workers", SCHEMA) is None
+    wrong = copy.deepcopy(EXAMPLE["slice_workers"])
+    wrong["places"][0]["at_most"] = 3
+    assert "unknown entry at_most" in validate(wrong, block, "slice_workers", SCHEMA)
+    slice_schema = json.loads((CONSTANTS / "schemas" / "slice.schema.json").read_text())
+    slice_example = json.loads((CONSTANTS / "examples" / "slice.example.json").read_text())
+    assert validate(slice_example, slice_schema, "slice", slice_schema) is None
+
+
 if __name__ == "__main__":
     test_example_harness_validates()
     print("[PASS] harness.example.json matches harness.schema.json")
+    test_slice_workers_example_passes_the_tools_own_validator()
+    print("[PASS] the slice_workers examples match their schemas, and an unknown entry doesn't")

@@ -1,0 +1,10 @@
+{
+  "name": "date-picker-labels",
+  "files": [
+    "packages/core/date-picker/**",
+    "tests/date-picker.test.ts"
+  ],
+  "brief": "Give every button of the date picker a label that a screen reader can say. Add a test for each label.",
+  "check": "npm test -- --run tests/date-picker.test.ts",
+  "minutes": 30
+}
